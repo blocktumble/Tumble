@@ -489,7 +489,9 @@ async function tournament(db,u,body,now,store){
    }
    c.ids=c.ids.filter(id=>id!==actor);delete c.people[actor];delete c.slot[actor]
   }else if(act==='cupCancel'&&lobby){delete db.cup;return {cup:null}}
-  else if(act==='cupStart'&&lobby){
+  else if(act==='cupStart'&&!lobby&&c.startedAt){
+   // Repetir o pedido após timeout é seguro: o primeiro pedido já iniciou o torneio.
+  }else if(act==='cupStart'&&lobby){
    if(!startCup41(db,c,now))fail(409,'Inscreva pelo menos uma pessoa antes de iniciar.');
   }else if(act==='cupPlay'){
    const m=pickMatch(c,actor);
@@ -819,7 +821,7 @@ async function roomAction(store,db,body,who,pendingRoom){
 
 export async function tickScheduledTournament(){
  const store=getStore();
- for(let i=0;i<8;i++){
+ for(let i=0;i<24;i++){
   const old=await read48(store,'db');if(!old?.data)return {started:false};
   const db=old.data;prepare(db);const c=db.cup,now=Date.now();
   if(!c||c.v!==41||c.stage!=='lobby'||!c.startAt||now<c.startAt)return {started:false};
@@ -894,7 +896,7 @@ export default async (req,context)=>{
    }
    const w=await write48(store,'db',db,old?{onlyIfMatch:old.etag}:{onlyIfNew:true});
    if(w.modified)return send(out,out.status||200);
-   await new Promise(r=>setTimeout(r,randomInt(4,18)*(i+1)))
+   await new Promise(r=>setTimeout(r,randomInt(8,28)*Math.min(i+1,8)))
   }
   fail(503,'Servidor ocupado. Tente novamente.')
  }catch(e){
