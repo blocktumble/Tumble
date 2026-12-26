@@ -251,7 +251,7 @@ function title41(c,n){
 }
 function newMatch41(c,a,b,now){
  const ids=[...c.teams[a].ids,...c.teams[b].ids],driver=ids.find(id=>human(id)&&!c.withdrawn[id]);
- const m={a,b,win:null,ids,starts:c.starts,ends:c.ends};
+ const m={a,b,win:null,ids,starts:0,ends:0,ready:{},readyBy:now+180000};
  if(!driver){
   m.sim=true;
   const dq=t=>c.teams[t].ids.filter(human).length>0&&c.teams[t].ids.filter(human).every(id=>c.withdrawn[id]);
@@ -267,8 +267,7 @@ function shuffle41(t){
  return t
 }
 function stage41(c,stage,num,active,now){
- c.stage=stage;c.num=num;c.active=active;c.starts=now+(num===1&&stage==='groups'?5500:8400);
- c.ends=c.starts+(stage==='groups'?65000:90000);c.matches=[];
+ c.stage=stage;c.num=num;c.active=active;c.starts=now;c.phaseEndsAt=now+Math.max(1,Math.min(240,Number(c.stageMinutes?.[stage]||c.stageMinutes?.default||30)))*60000;c.matches=[];
  const add=(a,b)=>c.matches.push(newMatch41(c,a,b,now));
  if(stage==='groups'){
   // Emparelhamento circular: sete oponentes diferentes em cada grupo.
@@ -294,7 +293,7 @@ function finish41(db,c,now){
   for(const p of pairs)for(const t of [p.a,p.b])if(c.teams[t].ids.some(human)){
    (c.log[t]??=[]).push({vs:p.a===t?p.b:p.a,win:p.win===t})
   }
-  if(c.num<7){stage41(c,'groups',c.num+1,c.active,now);return}
+  if(c.num<7&&now<(c.phaseEndsAt||Infinity)){stage41(c,'groups',c.num+1,c.active,now);return}
   c.qualified=Array.from({length:c.groups},(_,g)=>table41(c,g).slice(0,16)).flat();
   const seeds=[];
   // Dois lados de 64. Campeão de um grupo x 16º do grupo vizinho.
@@ -335,8 +334,16 @@ function resolve41(db,c,m,now){
 }
 function advance(db,c,now){
  if(!c||c.v!==41||['lobby','done'].includes(c.stage))return;
+ if(c.phaseEndsAt&&now>=c.phaseEndsAt){
+  for(const m of c.matches)if(m.win==null){
+   if(!m.starts){const readyA=m.ids.filter(id=>m.seats[id]?.team===m.a&&m.ready?.[id]).length,readyB=m.ids.filter(id=>m.seats[id]?.team===m.b&&m.ready?.[id]).length;m.win=readyA===readyB?(randomInt(2)?m.a:m.b):(readyA>readyB?m.a:m.b);m.sim=true;m.kills=[0,0];m.margin=0;}
+   else{const liveIds=m.ids.filter(id=>!m.seats[id].out),a=liveIds.filter(id=>m.seats[id].team===m.a).length,b=liveIds.filter(id=>m.seats[id].team===m.b).length;m.win=a===b?(randomInt(2)?m.a:m.b):(a>b?m.a:m.b);m.kills=[0,0];m.margin=Math.abs(a-b);}
+  }
+  finish41(db,c,now);return
+ }
  for(let guard=0;guard<16&&c.matches.length;guard++){
   for(const m of c.matches){
+   if(m.win==null&&!m.starts&&m.readyBy&&now>=m.readyBy){const ra=m.ids.filter(id=>m.seats[id]?.team===m.a&&m.ready?.[id]).length,rb=m.ids.filter(id=>m.seats[id]?.team===m.b&&m.ready?.[id]).length;m.win=ra===rb?(randomInt(2)?m.a:m.b):(ra>rb?m.a:m.b);m.sim=true;m.kills=[0,0];m.margin=0;}
    if(m.win!=null)continue;
    for(const id of m.ids)if(human(id)&&(c.withdrawn[id]||!db.users[id]||live(db.blocks[id],now))){c.withdrawn[id]=true;eliminate(db,m,id,now,false)}
    resolve41(db,c,m,now)
@@ -381,7 +388,7 @@ function cupView(c,actor,body,packets={},requestedKey=''){
  let match=null;
  if(m){
   const frames=m.key===requestedKey?packets:{};
-  match={key:m.key,number:c.num,stage:c.stage,starts:m.starts,ends:m.ends,seed:m.seed,driver:m.driver,seq:frames[actor]?.seq||0,
+  match={key:m.key,number:c.num,stage:c.stage,starts:m.starts,ends:m.ends,readyBy:m.readyBy||0,ready:m.ready||{},myReady:!!m.ready?.[actor],seed:m.seed,driver:m.driver,seq:frames[actor]?.seq||0,
    players:m.ids.map(id=>{
     const s=m.seats[id],f=frames[id];
     return {...c.people[id],team:s.team,seen:f?.seen||0,seq:f?.seq||0,frame:s.out?s.last||{out:true}:f?.frame||null,done:s.out}
@@ -406,7 +413,7 @@ function cupView(c,actor,body,packets={},requestedKey=''){
  const rank=mine>=0?table41(c,Math.floor(mine/c.cap)).indexOf(mine)+1:0;
  const cup={id:c.id,title:c.title,size:c.size,prize:c.prize,prizeType:c.prizeType||'gems',prizeItem:c.prizeItem,rewardLabel:c.rewardLabel||Number(c.prize||0).toLocaleString('pt-BR')+' gemas',stage:c.stage,num:c.num,starts:c.starts,ends:c.ends,openAt:c.openAt||0,closeAt:c.closeAt||0,startAt:c.startAt||0,botFill:c.botFill!==false,host:c.host,
   groups:c.groups,cap:c.cap,counts,group,rows,names,rank,mine,log,bracket,pairs:c.stage==='groups'?pairs:[],enrolled:registered(c,actor),qual:c.qualified?.includes(mine),
-  left:c.matches.filter(m=>m.win==null).length,champ:c.champ,awarded:c.paid?.[actor]||0,won:c.champ===mine};
+  left:c.matches.filter(m=>m.win==null).length,phaseEndsAt:c.phaseEndsAt||0,stageMinutes:c.stageMinutes||{},champ:c.champ,awarded:c.paid?.[actor]||0,won:c.champ===mine};
  return {cup,match}
 }
 async function tournament(db,u,body,now,store){
@@ -422,9 +429,11 @@ async function tournament(db,u,body,now,store){
   const size=body.size??1,openAt=Number(body.openAt)||now,closeAt=Number(body.closeAt)||0,startAt=Number(body.startAt)||0;
   const prizeType=['gems','skin','bundle'].includes(body.prizeType)?body.prizeType:'gems';
   const prize=prizeType==='gems'?body.prize:0,prizeItem=prizeType==='skin'?Number(body.prizeItem):body.prizeItem;
+  const stageKeys=['groups','r1','r2','oitavas','quartas','semi','sideFinal','final'];
+  const stageMinutes=Object.fromEntries(stageKeys.map(k=>[k,Math.max(1,Math.min(240,Number(body.stageMinutes?.[k]||body.stageMinutes)||30))]));stageMinutes.default=30;
   if(![1,2,3,4].includes(size)||!title||(prizeType==='gems'&&!validAmount(prize,0))||(prizeType==='skin'&&(!Number.isInteger(prizeItem)||prizeItem<1||prizeItem>11))||(prizeType==='bundle'&&prizeItem!=='football-beta')||!Number.isFinite(openAt)||!Number.isFinite(closeAt)||!Number.isFinite(startAt)||closeAt<=openAt||startAt<closeAt||openAt<now-60000)fail(400,'Confira nome, formato, prêmio e horários. O início deve ser depois do fim das inscrições.');
   const rewardLabel=prizeType==='gems'?Number(prize).toLocaleString('pt-BR')+' gemas':prizeType==='skin'?'Skin '+prizeItem:'Bundle Football Beta';
-  db.cup=c={v:41,id:hex(10),title,prize,prizeType,prizeItem,rewardLabel,size,groups:8,cap:size===1?64:32,host:actor,stage:'lobby',openAt,closeAt,startAt,botFill:body.botFill!==false,ids:[],people:{},withdrawn:{},slot:{},active:[],log:{},history:[],matches:[]};
+  db.cup=c={v:41,id:hex(10),title,prize,prizeType,prizeItem,rewardLabel,size,groups:8,cap:size===1?64:32,host:actor,stage:'lobby',openAt,closeAt,startAt,stageMinutes,botFill:body.botFill!==false,ids:[],people:{},withdrawn:{},slot:{},active:[],log:{},history:[],matches:[]};
   c.teams=teams41(c)
  }else if(act!=='cupStatus'){
   if(!c||c.id!==body.cup)fail(409,'O torneio mudou. Confira a lista.');
@@ -445,6 +454,14 @@ async function tournament(db,u,body,now,store){
   }else if(act==='cupCancel'&&lobby){delete db.cup;return {cup:null}}
   else if(act==='cupStart'&&lobby){
    if(!startCup41(db,c,now))fail(409,'Inscreva pelo menos uma pessoa antes de iniciar.');
+  }else if(act==='cupPlay'){
+   const m=pickMatch(c,actor);
+   if(!m||m.win!=null)fail(409,'Você não tem uma partida aguardando.');
+   if(m.starts)fail(409,'A partida já começou.');
+   if(now>(m.readyBy||0)){fail(409,'O prazo de 3 minutos terminou. Você perdeu por W.O.');}
+   m.ready??={};m.ready[actor]=now;
+   const humans=m.ids.filter(human),ready=humans.filter(id=>m.ready[id]);
+   if(ready.length===humans.length){m.starts=now+5000;m.ends=Math.min(c.phaseEndsAt||now+90000, m.starts+90000);}
   }else if(act==='cupSync'||act==='cupForfeit'){
    const m=pickMatch(c,actor);
    if(m&&m.key===body.key){
@@ -461,7 +478,7 @@ async function tournament(db,u,body,now,store){
  }
  if(act==='cupStatus'){
   const active=pickMatch(c,actor);
-  if(active&&active.starts<=now){
+  if(active&&active.starts&&active.starts<=now){
    key=active.key;frames=await exchange(store,key,db,active.ids,actor,{},now,active.driver)
   }
  }
