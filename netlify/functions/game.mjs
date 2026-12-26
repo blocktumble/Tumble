@@ -31,7 +31,7 @@ const sha=s=>createHash('sha256').update(s).digest('hex');
 const fail=(status,message,code='')=>{throw Object.assign(new Error(message),{status,code,expose:true})};
 const fixedRole=id=>String(id)===OWNER_ID?'owner':String(id)===COOWNER_ID?'coowner':'';
 const roleOf=(db,x)=>fixedRole(x.id)||(String(db.helper)===String(x.id)?'vega':'');
-const view=x=>({id:String(x.id),name:x.name,tag:fixedRole(x.id)?'rgb':(x.tagOverride??(x.tag==='rgb'?'':x.tag||'')),wins:x.wins||0,tone:x.tone||0,skin:x.skin||0,title:x.title||'',best:x.best||0,glove:inventory(x).glove,badge:fixedRole(x.id)==="coowner"?"CO-OWNER":fixedRole(x.id)?"OWNER":""});
+const view=x=>({id:String(x.id),name:x.name,tag:fixedRole(x.id)?'rgb':(x.tagOverride??(x.tag==='rgb'?'':x.tag||'')),wins:x.wins||0,tone:x.tone||0,skin:x.skin||0,best:x.best||0,glove:inventory(x).glove,badge:fixedRole(x.id)==="coowner"?"CO-OWNER":fixedRole(x.id)?"OWNER":""});
 const initial=()=>({users:{},sessions:{},bans:{ips:[],devs:[]},tries:{},helper:''});
 const members=db=>Object.values(db.users);
 const normalize=s=>String(s??'').normalize('NFC').trim().replace(/ +/g,' ');
@@ -189,16 +189,9 @@ const human=id=>typeof id==='string'&&id.length===6&&id[0]!=='0';
 const names41=['Luma','Bento','Ravi','Nina','Pip','Kai','Tico','Liz','Sol','Mel','Fox','Léo','Cacau','Kiko','Noa','Zig'];
 const letters='ABCDEFGH';
 const rounds41=['r1','r2','oitavas','quartas','semi','sideFinal','final'];
-function knockoutPlan(total){
- const plan=[];let left=2**Math.ceil(Math.log2(Math.max(2,total))),pre=1;
- while(left>16){plan.push({key:'pre'+pre,label:'Rodada '+pre,teams:left});left/=2;pre++}
- const labels={16:'Oitavas',8:'Quartas',4:'Semifinais',2:'Grande final'};
- while(left>=2){plan.push({key:labels[left].toLowerCase().replaceAll(' ','_'),label:labels[left],teams:left});left/=2}
- return plan
-}
 const pickMatch=(c,id)=>c?.matches?.find(m=>m.win==null&&m.ids.includes(id)&&!m.seats[id].out);
 function registered(c,id){
- if(!c||c.v!==41||c.stage==='done'||!c.ids.includes(id)||c.withdrawn[id]||c.eliminated?.[id])return false;
+ if(!c||c.v!==41||c.stage==='done'||!c.ids.includes(id)||c.withdrawn[id])return false;
  if(c.stage==='lobby'||c.stage==='groups')return true;
  return c.matches.some(m=>(m.a===c.slot[id]||m.b===c.slot[id])&&(m.win==null||m.win===c.slot[id]))
 }
@@ -213,7 +206,7 @@ function sort41(c,ids){
  })
 }
 function table41(c,g){
- return sort41(c,Array.from({length:c.cap},(_,i)=>g*c.cap+i).filter(n=>c.teams[n]?.ids?.length&&!c.teams[n].disqualified))
+ return sort41(c,Array.from({length:c.cap},(_,i)=>g*c.cap+i))
 }
 function bot41(c,n,j){
  const k=n*4+j+1,id=String(k).padStart(6,'0');
@@ -221,26 +214,20 @@ function bot41(c,n,j){
  return id
 }
 function title41(c,n){
- const names=c.teams[n].ids.map(id=>{const p=c.people[id];return (p?.title?'['+p.title+'] ':'')+(p?.name||'Bot')});
+ const names=c.teams[n].ids.map(id=>c.people[id]?.name||'Bot');
  return c.size===1?names[0]||'Vaga livre':('Time '+String(n+1).padStart(2,'0'))
 }
 function newMatch41(c,a,b,now){
- const A=c.teams[a],B=c.teams[b],ids=[...A.ids,...B.ids];
- const hasA=A.ids.length>0&&!A.disqualified,hasB=B.ids.length>0&&!B.disqualified;
- if(!hasA||!hasB){
-  if(!hasA&&!hasB)return {a,b,win:-1,doubleWO:true,sim:true,kills:[0,0],margin:0,ids:[],ready:{}};
-  const winner=hasA?a:b;return {a,b,win:winner,bye:true,sim:true,kills:[0,0],margin:1,ids:[],ready:{}};
- }
- const driver=ids.find(id=>human(id)&&!c.withdrawn[id]);
- const m={a,b,win:null,ids,checkinEnds:now+180000,starts:0,countdownAt:0,ready:{},ends:0};
+ const ids=[...c.teams[a].ids,...c.teams[b].ids],driver=ids.find(id=>human(id)&&!c.withdrawn[id]);
+ const m={a,b,win:null,ids,starts:c.starts,ends:c.ends};
  if(!driver){
   m.sim=true;
-  const dq=t=>c.teams[t].ids.filter(human).length>0&&c.teams[t].ids.filter(id=>human(id)).every(id=>c.withdrawn[id]);
+  const dq=t=>c.teams[t].ids.filter(human).length>0&&c.teams[t].ids.filter(human).every(id=>c.withdrawn[id]);
   m.win=dq(a)!==dq(b)?(dq(a)?b:a):randomInt(2)?a:b;m.kills=[randomInt(c.size+1),randomInt(c.size+1)];
   m.margin=1+randomInt(c.size);delete m.ids;return m
  }
  m.driver=driver;m.key=hex(10);m.seed=randomInt(4294967296);m.seats={};
- for(const id of ids)m.seats[id]={out:false,ko:0,team:A.ids.includes(id)?a:b};
+ for(const id of ids)m.seats[id]={out:false,ko:0,team:c.teams[a].ids.includes(id)?a:b};
  return m
 }
 function shuffle41(t){
@@ -248,7 +235,7 @@ function shuffle41(t){
  return t
 }
 function stage41(c,stage,num,active,now){
- c.stage=stage;c.stageLabel=stage==='groups'?'Fase de grupos':(c.stageNames?.[stage]||({r1:'1ª rodada',r2:'2ª rodada',oitavas:'Oitavas',quartas:'Quartas',semi:'Semifinais',sideFinal:'Final do lado',final:'Grande final'}[stage]||stage));c.num=num;c.active=active;c.starts=now+(num===1&&stage==='groups'?5500:8400);
+ c.stage=stage;c.num=num;c.active=active;c.starts=now+(num===1&&stage==='groups'?5500:8400);
  c.ends=c.starts+(stage==='groups'?65000:90000);c.matches=[];
  const add=(a,b)=>c.matches.push(newMatch41(c,a,b,now));
  if(stage==='groups'){
@@ -258,84 +245,41 @@ function stage41(c,stage,num,active,now){
    for(let j=1;j<num;j++)t.splice(1,0,t.pop());
    for(let j=0;j<c.cap/2;j++)add(t[j],t[c.cap-1-j])
   }
- }else {for(let i=0;i<active.length;i+=2){if(i+1<active.length)add(active[i],active[i+1]);else c.matches.push({a:active[i],b:null,win:active[i],bye:true,sim:true,kills:[0,0],margin:1,ids:[],ready:{}})}}
+ }else for(let i=0;i<active.length;i+=2)add(active[i],active[i+1]);
 }
 function finish41(db,c,now){
  const wins=[];
  for(const m of c.matches){
-  if(m.bye){wins.push(m.win);if(c.stage==='groups'&&m.win!=null){const t=c.teams[m.win];t.w++;t.pts+=3;t.diff++}continue}
-  const a=c.teams[m.a],b=c.teams[m.b];
-  if(m.doubleWO||m.win===-1){wins.push(null);if(c.stage==='groups'){a.l++;b.l++}continue}
-  const aw=m.win===m.a,w=aw?a:b,l=aw?b:a;wins.push(m.win);
-  if(c.stage==='groups'){w.w++;l.l++;w.pts+=3;w.diff+=m.margin;l.diff-=m.margin;a.ko+=(m.kills?.[0]||0);b.ko+=(m.kills?.[1]||0)}
+  const a=c.teams[m.a],b=c.teams[m.b],aw=m.win===m.a,w=aw?a:b,l=aw?b:a;
+  wins.push(m.win);
+  if(c.stage==='groups'){
+   w.w++;l.l++;w.pts+=3;w.diff+=m.margin;l.diff-=m.margin;
+   a.ko+=m.kills[0];b.ko+=m.kills[1];
+  }
  }
- const pairs=c.matches.map(({a,b,win,sim,doubleWO,bye})=>({a,b,win,sim:!!sim,doubleWO:!!doubleWO,bye:!!bye}));
+ const pairs=c.matches.map(({a,b,win,sim})=>({a,b,win,sim:!!sim}));
  if(c.stage==='groups'){
-  for(const p of pairs)for(const t of [p.a,p.b])if(Number.isInteger(t)&&c.teams[t]?.ids.some(human)){
+  for(const p of pairs)for(const t of [p.a,p.b])if(c.teams[t].ids.some(human)){
    (c.log[t]??=[]).push({vs:p.a===t?p.b:p.a,win:p.win===t})
   }
-  if(c.num<c.matchesPerGroup){stage41(c,'groups',c.num+1,c.active,now);return}
-  c.qualified=Array.from({length:c.groups},(_,g)=>table41(c,g).slice(0,c.qualify)).flat();
-  const qualifiedSet=new Set(c.qualified);c.eliminated??={};
-  for(let g=0;g<c.groups;g++){
-   const ranked=table41(c,g);
-   ranked.slice(c.qualify).forEach((n,i)=>{const place=c.groups*c.qualify+1+i*c.groups;for(const id of c.teams[n].ids)if(human(id)){c.eliminated[id]=true;c.earlyPlacements??={};c.earlyPlacements[id]={from:place,to:place+c.groups-1}}});
-   for(let i=0;i<c.cap;i++){const n=g*c.cap+i,t=c.teams[n];if(t?.disqualified)for(const id of t.ids)if(human(id)){c.eliminated[id]=true;c.earlyPlacements??={};c.earlyPlacements[id]={from:c.groups*c.cap,to:c.groups*c.cap}}}
-  }
-  if((c.phaseIndex||0)+1<(c.phases||[]).length){
-   const selected=shuffle41(c.qualified.map(n=>c.teams[n]));
-   c.phaseIndex++;
-   Object.assign(c,c.phases[c.phaseIndex]);
-   c.teams=selected;
-   while(c.teams.length<c.groups*c.cap)c.teams.push({n:c.teams.length,ids:[],pts:0,w:0,l:0,ko:0,diff:0,rank:randomInt(2147483647)});
-   c.teams=c.teams.slice(0,c.groups*c.cap);
-   c.teams.forEach((t,i)=>{t.n=i;t.pts=0;t.w=0;t.l=0;t.ko=0;t.diff=0;t.disqualified=false;t.rank=randomInt(2147483647);for(const id of t.ids)c.slot[id]=i});
-   c.draw=Array.from({length:c.groups},(_,g)=>Array.from({length:c.cap},(_,i)=>g*c.cap+i));
-   c.draw.forEach(a=>shuffle41(a));
-   stage41(c,'groups',1,c.teams.map(t=>t.n),now);return
-  }
-  for(let g=0;g<c.groups;g++)table41(c,g).slice(c.qualify).forEach((n,i)=>{
-   const place=c.groups*c.qualify+1+i*c.groups;
-   for(const id of c.teams[n].ids)if(human(id)){c.earlyPlacements??={};c.earlyPlacements[id]={from:place,to:place+c.groups-1}}
-  });
-  c.knockoutStages=knockoutPlan(c.qualified.length);
-  c.stageNames=Object.fromEntries(c.knockoutStages.map(x=>[x.key,x.label]));
-  const seeds=shuffle41(c.qualified.slice());
-  const bracketSize=2**Math.ceil(Math.log2(Math.max(2,seeds.length)));
-  while(seeds.length<bracketSize){const n=c.teams.length;c.teams.push({n,ids:[],pts:0,w:0,l:0,ko:0,diff:0,rank:randomInt(2147483647)});seeds.push(n)}
-  for(let i=0;i<c.teams.length;i++)c.teams[i].n=i;
-  if(seeds.length<2){finishCup41(db,c,seeds[0]??null,now);return}
-  stage41(c,c.knockoutStages[0].key,1,seeds,now);return
+  if(c.num<7){stage41(c,'groups',c.num+1,c.active,now);return}
+  c.qualified=Array.from({length:c.groups},(_,g)=>table41(c,g).slice(0,16)).flat();
+  const seeds=[];
+  // Dois lados de 64. Campeão de um grupo x 16º do grupo vizinho.
+  const order=[0,15,7,8,3,12,4,11,1,14,6,9,2,13,5,10];
+  for(let g=0;g<8;g+=2)for(const i of order)seeds.push(c.qualified[g*16+i],c.qualified[g*16+31-i]);
+  stage41(c,'r1',1,seeds,now);return
  }
- c.history.push({stage:c.stage,label:c.stageLabel,num:c.num,pairs});
- const step=(c.knockoutStages||[]).findIndex(x=>x.key===c.stage);
- if(step>=0){
-  const total=c.knockoutStages[step].teams,lo=total/2+1,hi=total;
-  for(const m of c.matches){if(m.bye)continue;if(m.doubleWO||m.win===-1){(c.placements??={})[m.a]={from:lo,to:hi};(c.placements??={})[m.b]={from:lo,to:hi}}else{const loser=m.win===m.a?m.b:m.a;(c.placements??={})[loser]={from:lo,to:hi}}}
+ c.history.push({stage:c.stage,num:c.num,pairs});
+ if(c.stage!=='final'){stage41(c,rounds41[rounds41.indexOf(c.stage)+1],1,wins,now);return}
+ c.stage='done';c.active=[];c.matches=[];c.champ=wins[0];c.paid={};
+ db.cupHistory??=[];db.cupHistory.push({id:c.id,title:c.title,size:c.size,prize:c.prize,champion:title41(c,c.champ),finishedAt:now});db.cupHistory=db.cupHistory.slice(-12);
+ for(const id of c.teams[c.champ].ids){
+  const u=db.users[id];
+  if(!u||!human(id)||c.withdrawn[id]||live(db.blocks[id],now))continue;
+  const amount=Math.min(Number.MAX_SAFE_INTEGER-gemCount(u),c.prize);
+  credit(u,amount);c.paid[id]=amount
  }
- const survivors=wins.filter(Number.isInteger);
- if(step>=0&&step<c.knockoutStages.length-1&&survivors.length>=2){const next=c.knockoutStages[step+1];stage41(c,next.key,1,survivors,now);return}
- finishCup41(db,c,survivors.length===1?survivors[0]:null,now);return
-}
-function finishCup41(db,c,champ,now){
- c.stage='done';c.active=[];c.matches=[];c.champ=champ;c.paid={};c.placements??={};if(champ!=null)c.placements[champ]={from:1,to:1};
-  if(!c.historySaved){
-  c.historySaved=true;
-  db.cupHistory=Array.isArray(db.cupHistory)?db.cupHistory:[];
-  const championIds=c.champ==null?[]:(c.teams[c.champ]?.ids||[]);
-  db.cupHistory.unshift({id:c.id,title:c.title,finishedAt:now,champion:championIds.map(id=>c.people[id]?.name||'Jogador').join(' / '),prize:c.prize,size:c.size});
-  db.cupHistory=db.cupHistory.slice(0,3);
- }
- const pay41=(id,place,champion=false)=>{
-  const u=db.users[id];if(!u||!human(id)||c.withdrawn[id]||live(db.blocks[id],now)||c.paid[id])return;
-  const rules=Array.isArray(c.payouts)?c.payouts.filter(r=>place.from>=r.from&&place.to<=r.to):[];
-  let gems=0;
-  for(const r of rules){gems+=r.gems||0;if(r.title){u.title=r.title;if(c.people[id])c.people[id].title=r.title}if(r.skins?.length)u.skins=[...new Set([...(u.skins||[]),...r.skins])]}
-  if(champion)gems+=c.prize;
-  gems=Math.min(Number.MAX_SAFE_INTEGER-gemCount(u),gems);if(gems>0)credit(u,gems);c.paid[id]={gems,title:u.title||''}
- };
- for(const [team,place] of Object.entries(c.placements))for(const id of c.teams[Number(team)]?.ids||[])pay41(id,place,Number(team)===c.champ);
- for(const [id,place] of Object.entries(c.earlyPlacements||{}))pay41(id,place,false);
 }
 function eliminate(db,m,id,now,byHit){
  const s=m.seats[id];if(!s||s.out)return;
@@ -356,23 +300,11 @@ function resolve41(db,c,m,now){
  m.win=diff>0?m.a:m.b;
  if(x&&y&&!driver)m.sim=true
 }
-function teamReady41(c,m,team){
- const people=m.ids.filter(id=>human(id)&&m.seats[id]?.team===team);
- return people.length===0||people.every(id=>!!m.ready?.[id]);
-}
 function advance(db,c,now){
  if(!c||c.v!==41||['lobby','done'].includes(c.stage))return;
  for(let guard=0;guard<16&&c.matches.length;guard++){
   for(const m of c.matches){
-   if(m.win!=null||m.bye||m.doubleWO)continue;
-   const readyA=teamReady41(c,m,m.a),readyB=teamReady41(c,m,m.b);
-   if(!m.countdownAt&&readyA&&readyB){m.countdownAt=now+5000;m.starts=m.countdownAt;m.ends=m.starts+90000;continue}
-   if(!m.countdownAt&&now>=m.checkinEnds){
-    if(readyA&&!readyB){m.win=m.a;m.sim=true;m.kills=[0,0];m.margin=0;continue}
-    if(readyB&&!readyA){m.win=m.b;m.sim=true;m.kills=[0,0];m.margin=0;continue}
-    if(!readyA&&!readyB){m.win=-1;m.doubleWO=true;m.sim=true;m.kills=[0,0];m.margin=0;continue}
-   }
-   if(!m.countdownAt||now<m.starts)continue;
+   if(m.win!=null)continue;
    for(const id of m.ids)if(human(id)&&(c.withdrawn[id]||!db.users[id]||live(db.blocks[id],now))){c.withdrawn[id]=true;eliminate(db,m,id,now,false)}
    resolve41(db,c,m,now)
   }
@@ -380,7 +312,6 @@ function advance(db,c,now){
   finish41(db,c,now)
  }
 }
-export const tournamentTest41={newMatch41,advance,teamReady41,knockoutPlan};
 function ingest41(db,c,m,actor,frames,now){
  if(now<m.starts)return;
  for(const id of m.ids){
@@ -398,17 +329,27 @@ function ingest41(db,c,m,actor,frames,now){
  }
  resolve41(db,c,m,now)
 }
-function cupView(db,c,actor,body,packets={},requestedKey=''){
- const history=Array.isArray(db.cupHistory)?db.cupHistory.slice(0,3):[];
- // Torneio encerrado já está no histórico. Não renderize o mesmo evento
- // simultaneamente como torneio atual e como um dos três anteriores.
- if(!c||c.v!==41||c.stage==='done')return {cup:null,history};
+function startCup41(db,c,now){
+ if(!c||c.stage!=='lobby')return false;
+ c.ids=c.ids.filter(id=>db.users[id]&&!live(db.blocks[id],now));
+ if(!c.ids.length)return false;
+ for(const id of c.ids){delete db.users[id].solo;c.people[id]=view(db.users[id])}
+ for(const t of c.teams){t.ids=t.ids.filter(id=>c.ids.includes(id));if(c.botFill!==false)while(t.ids.length<c.size)t.ids.push(bot41(c,t.n,t.ids.length))}
+ c.draw=Array.from({length:c.groups},(_,g)=>{
+  const a=Array.from({length:c.cap},(_,i)=>g*c.cap+i),humans=a.filter(n=>c.teams[n].ids.some(human)),others=shuffle41(a.filter(n=>!humans.includes(n))),ds=humans.concat(others);
+  return ds.filter((_,i)=>!(i%2)).concat(ds.filter((_,i)=>i%2).reverse())
+ });
+ stage41(c,'groups',1,c.teams.map(t=>t.n),now);c.startedAt=now;return true
+}
+
+function cupView(c,actor,body,packets={},requestedKey=''){
+ if(!c||c.v!==41)return {cup:null};
  const m=pickMatch(c,actor);
  let match=null;
  if(m){
   const frames=m.key===requestedKey?packets:{};
-  match={key:m.key,number:c.num,stage:c.stage,stageLabel:c.stageLabel,starts:m.starts,checkinEnds:m.checkinEnds,countdownAt:m.countdownAt||0,ready:!!m.ready?.[actor],readyCount:Object.values(m.ready||{}).filter(Boolean).length,required:m.ids.filter(id=>human(id)).length,ends:m.ends,seed:m.seed,driver:m.driver,seq:frames[actor]?.seq||0,
-   players:(m.ids||[]).map(id=>{
+  match={key:m.key,number:c.num,stage:c.stage,starts:m.starts,ends:m.ends,seed:m.seed,driver:m.driver,seq:frames[actor]?.seq||0,
+   players:m.ids.map(id=>{
     const s=m.seats[id],f=frames[id];
     return {...c.people[id],team:s.team,seen:f?.seen||0,seq:f?.seq||0,frame:s.out?s.last||{out:true}:f?.frame||null,done:s.out}
    })}
@@ -423,69 +364,37 @@ function cupView(db,c,actor,body,packets={},requestedKey=''){
   label(n);const t=c.teams[n];
   return {n,p:t.pts,w:t.w,l:t.l,d:t.diff,k:t.ko,members:t.ids.map(id=>c.people[id].name)}
  });
- const pairs=c.matches.filter(x=>c.stage!=='groups'||x.a===mine||x.b===mine).map(({a,b,win,sim,doubleWO,bye})=>({a,b,win,sim:!!sim,doubleWO:!!doubleWO,bye:!!bye}));
- const bracket=[...c.history];if(!['groups','lobby','done'].includes(c.stage))bracket.push({stage:c.stage,label:c.stageLabel,num:c.num,pairs});
+ const pairs=c.matches.filter(x=>c.stage!=='groups'||x.a===mine||x.b===mine).map(({a,b,win,sim})=>({a,b,win,sim:!!sim}));
+ const bracket=[...c.history];if(!['groups','lobby','done'].includes(c.stage))bracket.push({stage:c.stage,num:c.num,pairs});
  for(const e of bracket)for(const m of e.pairs){label(m.a);label(m.b)}
  const log=c.log[mine]||[];
  for(const m of log)label(m.vs);
  label(mine);label(c.champ);
  const rank=mine>=0?table41(c,Math.floor(mine/c.cap)).indexOf(mine)+1:0;
- const cup={id:c.id,title:c.title,size:c.size,prize:c.prize,payouts:c.payouts||[],openAt:c.openAt,closeAt:c.closeAt,startAt:c.startAt,botFill:!!c.botFill,scheduleError:c.scheduleError||'',stage:c.stage,stageLabel:c.stageLabel,num:c.num,starts:c.starts,ends:c.ends,
-  groups:c.groups,cap:c.cap,matchesPerGroup:c.matchesPerGroup,qualify:c.qualify,openAt:c.openAt,closeAt:c.closeAt,startAt:c.startAt,botFill:!!c.botFill,phaseIndex:c.phaseIndex||0,phaseCount:c.phases?.length||1,counts,group,rows,names,rank,mine,log,bracket,pairs:c.stage==='groups'?pairs:[],enrolled:registered(c,actor),qual:c.qualified?.includes(mine),
-  left:c.matches.filter(m=>m.win==null).length,champ:c.champ,awarded:c.paid?.[actor]||{gems:0,title:''},won:c.champ===mine};
- return {cup,match,history}
-}
-function migrateCup41(c,now){
- if(c?.v!==41)return;
- c.eliminated??={};c.earlyPlacements??={};
- if(c.stage==='lobby'&&!Number.isSafeInteger(c.startAt)){
-  c.openAt=now;c.closeAt=now+1800000;c.startAt=c.closeAt;c.botFill=true
- }
- for(const m of c.matches||[])if(m.key)m.ready??={};
-}
-function startCup41(c,db,now){
- c.ids=c.ids.filter(id=>db.users[id]&&!live(db.blocks[id],now));c.eliminated??={};
- if(!c.ids.length)fail(409,'Inscreva pelo menos uma pessoa.');
- for(const id of c.ids){delete db.users[id].solo;c.people[id]=view(db.users[id])}
- for(const t of c.teams){
-  t.ids=t.ids.filter(id=>c.ids.includes(id));
-  if(c.botFill)while(t.ids.length<c.size)t.ids.push(bot41(c,t.n,t.ids.length))
- }
- if(!c.botFill){
-  for(let g=0;g<c.groups;g++)if(table41(c,g).length<c.qualify)fail(409,'Ainda não há participantes suficientes em cada grupo para preencher as vagas classificatórias. Ative completar com bots ou aguarde inscrições.');
- }
- c.draw=Array.from({length:c.groups},(_,g)=>{
-  const a=Array.from({length:c.cap},(_,i)=>g*c.cap+i),active=a.filter(n=>c.teams[n].ids.length),empty=a.filter(n=>!c.teams[n].ids.length);
-  const ds=shuffle41(active).concat(shuffle41(empty));
-  return ds.filter((_,i)=>!(i%2)).concat(ds.filter((_,i)=>i%2).reverse())
- });
- stage41(c,'groups',1,c.teams.map(t=>t.n),now)
+ const cup={id:c.id,title:c.title,size:c.size,prize:c.prize,stage:c.stage,num:c.num,starts:c.starts,ends:c.ends,openAt:c.openAt||0,closeAt:c.closeAt||0,startAt:c.startAt||0,botFill:c.botFill!==false,host:c.host,
+  groups:c.groups,cap:c.cap,counts,group,rows,names,rank,mine,log,bracket,pairs:c.stage==='groups'?pairs:[],enrolled:registered(c,actor),qual:c.qualified?.includes(mine),
+  left:c.matches.filter(m=>m.win==null).length,champ:c.champ,awarded:c.paid?.[actor]||0,won:c.champ===mine};
+ return {cup,match}
 }
 async function tournament(db,u,body,now,store){
  const actor=String(u.id),staff=fixedRole(actor),act=body.action;
  let c=db.cup,frames={},key='',played;
  if(['cupCreate','cupStart','cupCancel'].includes(act)&&!staff)fail(403,'Apenas OWNER e CO-OWNER podem organizar torneios.');
  if(c?.v!==41)c=null;
- migrateCup41(c,now);
  advance(db,c,now);
- if(c?.stage==='lobby'&&now>=c.startAt){try{startCup41(c,db,now);delete c.scheduleError}catch(e){c.scheduleError=String(e?.message||'Não foi possível iniciar o torneio.').slice(0,180)}}
+ if(c&&c.stage==='lobby'&&c.startAt&&now>=c.startAt)startCup41(db,c,now);
  if(act==='cupCreate'){
   if(c&&c.stage!=='done')fail(409,'Já existe um torneio aberto.');
   const title=normalize(body.title).replace(/[\p{Cc}\p{Cf}<>]/gu,'').trim().slice(0,28);
-  const size=body.size??1,groups=body.groups??8,cap=body.cap??(size===1?64:32),matchesPerGroup=body.matchesPerGroup??7,qualify=body.qualify??16;
-  const openAt=Number.isSafeInteger(body.openAt)?body.openAt:now,closeAt=Number.isSafeInteger(body.closeAt)?body.closeAt:now+1800000,startAt=Number.isSafeInteger(body.startAt)?body.startAt:closeAt;
-  const phases=Array.isArray(body.phases)&&body.phases.length?body.phases.slice(0,6).map((p,i)=>({groups:Math.trunc(p.groups),cap:Math.trunc(p.cap),matchesPerGroup:Math.trunc(p.matchesPerGroup),qualify:Math.trunc(p.qualify)})):[{groups,cap,matchesPerGroup,qualify}];
-  const bracket=phases[phases.length-1].groups*phases[phases.length-1].qualify;
-  const phasesValid=phases.every(p=>Number.isInteger(p.groups)&&p.groups>=2&&p.groups<=16&&Number.isInteger(p.cap)&&p.cap>=8&&p.cap<=128&&p.cap%2===0&&Number.isInteger(p.matchesPerGroup)&&p.matchesPerGroup>=1&&p.matchesPerGroup<=Math.min(7,p.cap-1)&&Number.isInteger(p.qualify)&&p.qualify>=1&&p.qualify<=p.cap)&&phases.every((p,i)=>i===phases.length-1||p.groups*p.qualify===phases[i+1].groups*phases[i+1].cap);
-  const payouts=Array.isArray(body.payouts)?body.payouts.slice(0,32).map(r=>({from:Math.max(1,Math.min(256,Math.trunc(r.from)||1)),to:Math.max(1,Math.min(256,Math.trunc(r.to)||1)),gems:Math.max(0,Math.min(1000000,Math.trunc(r.gems)||0)),title:typeof r.title==='string'?normalize(r.title).slice(0,16):'',skins:Array.isArray(r.skins)?r.skins.filter(x=>Number.isInteger(x)&&x>=0&&x<=11).slice(0,12):[]})).filter(r=>r.to>=r.from&&(r.gems||r.title||r.skins.length)) : [];
-  if(![1,2,3,4].includes(size)||!title||!validAmount(body.prize,0)||!Number.isSafeInteger(openAt)||!Number.isSafeInteger(closeAt)||!Number.isSafeInteger(startAt)||closeAt<=now||closeAt<=openAt||startAt<closeAt||!Number.isInteger(groups)||groups<2||groups>16||!Number.isInteger(cap)||cap<8||cap>128||cap%2!==0||!Number.isInteger(matchesPerGroup)||matchesPerGroup<1||matchesPerGroup>Math.min(7,cap-1)||!Number.isInteger(qualify)||qualify<1||qualify>cap||!phasesValid||phases[0].groups!==groups||phases[0].cap!==cap||bracket<2||bracket>256||(bracket&(bracket-1))!==0)fail(400,'Configuração inválida. Grupos × classificados precisa formar uma chave de 2 a 256 vagas, em potência de 2.');
-  db.cup=c={v:41,id:hex(10),title,prize:body.prize,size,groups,cap,matchesPerGroup,qualify,phases,phaseIndex:0,payouts,openAt,closeAt,startAt,botFill:body.botFill===true,host:actor,stage:'lobby',ids:[],people:{},withdrawn:{},slot:{},active:[],log:{},history:[],matches:[]};
+  const size=body.size??1,openAt=Number(body.openAt)||now,closeAt=Number(body.closeAt)||0,startAt=Number(body.startAt)||0;
+  if(![1,2,3,4].includes(size)||!title||!validAmount(body.prize,0)||!Number.isFinite(openAt)||!Number.isFinite(closeAt)||!Number.isFinite(startAt)||closeAt<=openAt||startAt<closeAt||openAt<now-60000)fail(400,'Confira nome, formato, prêmio e horários. O início deve ser depois do fim das inscrições.');
+  db.cup=c={v:41,id:hex(10),title,prize:body.prize,size,groups:8,cap:size===1?64:32,host:actor,stage:'lobby',openAt,closeAt,startAt,botFill:body.botFill!==false,ids:[],people:{},withdrawn:{},slot:{},active:[],log:{},history:[],matches:[]};
   c.teams=teams41(c)
  }else if(act!=='cupStatus'){
   if(!c||c.id!==body.cup)fail(409,'O torneio mudou. Confira a lista.');
   const lobby=c.stage==='lobby';
   if(act==='cupJoin'){
-   if(!lobby||now<c.openAt||now>=c.closeAt)fail(409,now<c.openAt?'As inscrições ainda não abriram.':'Inscrições encerradas.');
+   if(!lobby||now<(c.openAt||0)||c.closeAt&&now>=c.closeAt||c.startAt&&now>=c.startAt)fail(409,'Inscrições encerradas ou ainda não abertas.');
    if(await inGroup(u,store,now))fail(409,'Saia da sala privada para participar.');
    const g=body.group??0;
    if(!Number.isInteger(g)||g<0||g>=c.groups)fail(400,'Grupo inválido.');
@@ -499,14 +408,7 @@ async function tournament(db,u,body,now,store){
    c.ids=c.ids.filter(id=>id!==actor);delete c.people[actor];delete c.slot[actor]
   }else if(act==='cupCancel'&&lobby){delete db.cup;return {cup:null}}
   else if(act==='cupStart'&&lobby){
-   if(now<c.startAt)fail(409,'O torneio ainda não chegou ao horário agendado.');
-   startCup41(c,db,now)
-  }else if(act==='cupReady'){
-   const m=pickMatch(c,actor);if(!m||m.win!=null)fail(409,'Você não tem uma partida aguardando confirmação.');
-   if(now>m.checkinEnds||m.countdownAt)fail(409,'O prazo de PLAY terminou ou a partida já foi confirmada.');
-   m.ready??={};m.ready[actor]=true;
-   const readyA=teamReady41(c,m,m.a),readyB=teamReady41(c,m,m.b);
-   if(readyA&&readyB){m.countdownAt=now+5000;m.starts=m.countdownAt;m.ends=m.starts+90000}
+   if(!startCup41(db,c,now))fail(409,'Inscreva pelo menos uma pessoa antes de iniciar.');
   }else if(act==='cupSync'||act==='cupForfeit'){
    const m=pickMatch(c,actor);
    if(m&&m.key===body.key){
@@ -523,11 +425,11 @@ async function tournament(db,u,body,now,store){
  }
  if(act==='cupStatus'){
   const active=pickMatch(c,actor);
-  if(active&&active.countdownAt&&active.starts<=now){
+  if(active&&active.starts<=now){
    key=active.key;frames=await exchange(store,key,db,active.ids,actor,{},now,active.driver)
   }
  }
- const result=cupView(db,c,actor,body,frames,key);
+ const result=cupView(c,actor,body,frames,key);result.history=(db.cupHistory||[]).slice(-3).reverse();
  if(played&&played.win!=null)result.knocked=played.ids.filter(id=>played.seats[id].out);
  if(played&&played.win!=null)result.victory=played.win===c.slot[actor];
  return result
@@ -658,7 +560,7 @@ async function run(db,body,who,cookies,store){
  }
  if(action==='tone'){
   const t=body.tone;
-  if(!Number.isInteger(t)||t<0||t>6)fail(400,'Tom de pele inválido.');
+  if(!Number.isInteger(t)||t<0||t>8)fail(400,'Tom de pele inválido.');
   u.tone=t;return reply()
  }
  if(action==='skin'){
@@ -827,24 +729,15 @@ async function roomAction(store,db,body,who,pendingRoom){
 
 export async function tickScheduledTournament(){
  const store=getStore({name:'tumble-v2',consistency:'strong'});
- for(let attempt=0;attempt<8;attempt++){
-  const old=await read48(store,'db');if(!old?.data)return {updated:false,reason:'database-empty'};
-  const db=old.data;prepare(db);const now=Date.now(),c=db.cup;
-  if(c?.v!==41||c.stage==='done')return {updated:false,reason:'no-active-tournament'};
-  migrateCup41(c,now);
-  const before=JSON.stringify([c.stage,c.num,c.scheduleError||'',c.matches.map(m=>[m.win,m.starts,m.checkinEnds,m.countdownAt,m.seats])]);
-  advance(db,c,now);
-  if(c.stage==='lobby'&&now>=c.startAt){
-   try{startCup41(c,db,now);delete c.scheduleError}
-   catch(e){c.scheduleError=String(e?.message||'Não foi possível iniciar o torneio.').slice(0,180)}
-  }
-  const after=JSON.stringify([c.stage,c.num,c.scheduleError||'',c.matches.map(m=>[m.win,m.starts,m.checkinEnds,m.countdownAt,m.seats])]);
-  if(before===after)return {updated:false,reason:'not-due',stage:c.stage};
+ for(let i=0;i<8;i++){
+  const old=await read48(store,'db');if(!old?.data)return {started:false};
+  const db=old.data;prepare(db);const c=db.cup,now=Date.now();
+  if(!c||c.v!==41||c.stage!=='lobby'||!c.startAt||now<c.startAt)return {started:false};
+  if(!startCup41(db,c,now))return {started:false,reason:'no-entrants'};
   const saved=await write48(store,'db',db,{onlyIfMatch:old.etag});
-  if(saved.modified)return {updated:true,stage:db.cup?.stage||'none'}
-  await new Promise(resolve=>setTimeout(resolve,12+attempt*17));
+  if(saved.modified)return {started:true,cup:c.id};
  }
- throw new Error('Não foi possível atualizar o torneio agendado após várias tentativas.');
+ throw new Error('Could not lock tournament database for scheduled start');
 }
 
 export default async (req,context)=>{
@@ -904,7 +797,7 @@ export default async (req,context)=>{
    }else{
     const check=['cupStatus','cupSync'].includes(body.action)&&old?.data?.indexSecret;
     // Os pacotes de posição nunca são copiados para o cadastro.
-    const stamp=c=>c?.v===41?[c.id,c.stage,c.num,c.scheduleError||'',c.matches.filter(x=>x.key).map(m=>JSON.stringify([m.win,m.driver,m.seats])).join('+')].join('/') :'';
+    const stamp=c=>c?.v===41?[c.id,c.stage,c.num,c.matches.filter(x=>x.key).map(m=>JSON.stringify([m.win,m.driver,m.seats])).join('+')].join('/'):'';
     const prior=check&&stamp(db.cup);
     out=await run(db,body,who,cookies,store);
     if(check&&stamp(db.cup)===prior)return send(out)
