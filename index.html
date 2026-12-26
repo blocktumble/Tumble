@@ -1362,7 +1362,9 @@ header{z-index:4}
    <label for="cupName40">Nome do torneio</label>
    <input id="cupName40" required maxlength="28" autocomplete="off" placeholder="Copa Tumble">
    <label for="size41">Formato</label><select id="size41"><option value="1">1v1 · Individual</option><option value="2">2v2 · Duplas</option><option value="3">3v3 · Trios</option><option value="4">4v4 · Quartetos</option></select>
-   <label for="prize40">Prêmio do campeão</label><select id="prize40"><option value="100">100 gemas</option><option value="250">250 gemas</option><option value="500" selected>500 gemas</option><option value="1000">1.000 gemas</option><option value="2500">2.500 gemas</option><option value="5000">5.000 gemas</option></select>
+   <label for="prizeType40">Tipo de prêmio</label><select id="prizeType40"><option value="gems">Gemas</option><option value="skin">Skin</option><option value="bundle">Bundle (pacote)</option></select>
+   <label for="prize40" id="prizeLabel40">Quantidade de gemas do campeão</label><input id="prize40" type="number" min="0" max="9007199254740991" step="1" value="500" required inputmode="numeric" placeholder="Digite a quantidade de gemas">
+   <label for="prizeItem40" id="prizeItemLabel40" hidden>Skin / pacote do prêmio</label><select id="prizeItem40" hidden><option value="1">Skin 1</option><option value="2">Skin 2</option><option value="3">Skin 3</option><option value="4">Skin 4</option><option value="5">Skin 5</option><option value="6">Skin 6</option><option value="7">Skin 7</option><option value="8">Skin 8</option><option value="9">Skin 9</option><option value="10">Skin 10</option><option value="11">Skin 11</option></select>
    <label for="openAt40">Abertura das inscrições</label><input id="openAt40" type="datetime-local" required>
    <label for="closeAt40">Encerramento das inscrições</label><input id="closeAt40" type="datetime-local" required>
    <label for="startAt40">Início automático do torneio</label><input id="startAt40" type="datetime-local" required>
@@ -8666,7 +8668,7 @@ function drawCup40(){
    add(box,'h3','','Últimos torneios');
    for(const h of tour40.history.slice(0,3)){
     const card=add(box,'div','cupPoster40'),meta=add(card,'div','');
-    add(meta,'div','posterMeta40','TORNEIO ENCERRADO');add(meta,'h3','',h.title||'Torneio');add(meta,'div','posterPrize40',num40(h.prize||0)+' gemas');add(meta,'div','posterMeta40','Vencedor: '+(h.champion||'A definir'));
+    add(meta,'div','posterMeta40','TORNEIO ENCERRADO');add(meta,'h3','',h.title||'Torneio');add(meta,'div','posterPrize40',h.rewardLabel||num40(h.prize||0)+' gemas');add(meta,'div','posterMeta40','Vencedor: '+(h.champion||'A definir'));
     const img=add(card,'img','','');img.src='/boxer.png';img.alt='Lutador do torneio'
    }
   }else{
@@ -8679,11 +8681,11 @@ function drawCup40(){
  const label=n=>c.names[n]||'A definir';
  const bar=add(box,'div','cupPoster40'),meta=add(bar,'div','');
  add(meta,'div','posterMeta40',c.size+'v'+c.size+'   ·   '+(c.stage==='groups'?'Partida '+c.num+' de 7':phase40[c.stage]));
- add(meta,'h3','',c.title);add(meta,'div','posterPrize40',num40(c.prize)+' gemas'+(teams?' por pessoa':''));
+ add(meta,'h3','',c.title);add(meta,'div','posterPrize40',c.rewardLabel||num40(c.prize)+' gemas'+(teams?' por pessoa':''));
  const boxer=add(bar,'img','','');boxer.src='/boxer.png';boxer.alt='Lutador de boxe do torneio';
  if(c.openAt)add(meta,'div','posterMeta40','Inscrições: '+new Date(c.openAt).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})+' – '+new Date(c.closeAt).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}));if(c.startAt)add(meta,'div','posterMeta40','Início automático: '+new Date(c.startAt).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}));
  const previous=(tour40.history||[]).filter(h=>h.id!==c.id).slice(0,2);
- if(previous.length){add(box,'h3','','Torneios anteriores');for(const h of previous){const old=add(box,'div','cupPoster40'),m=add(old,'div','');add(m,'div','posterMeta40','TORNEIO ENCERRADO');add(m,'h3','',h.title||'Torneio');add(m,'div','posterPrize40',num40(h.prize||0)+' gemas');add(m,'div','posterMeta40','Vencedor: '+(h.champion||'A definir'));const im=add(old,'img','','');im.src='/boxer.png';im.alt='Lutador do torneio'}}
+ if(previous.length){add(box,'h3','','Torneios anteriores');for(const h of previous){const old=add(box,'div','cupPoster40'),m=add(old,'div','');add(m,'div','posterMeta40','TORNEIO ENCERRADO');add(m,'h3','',h.title||'Torneio');add(m,'div','posterPrize40',h.rewardLabel||num40(h.prize||0)+' gemas');add(m,'div','posterMeta40','Vencedor: '+(h.champion||'A definir'));const im=add(old,'img','','');im.src='/boxer.png';im.alt='Lutador do torneio'}}
  const line=add(box,'div','action41');
  if(lobby){
   if(!joined)button(line,'ENTRAR',()=>cupRequest40('cupJoin',{group:c.group}),'gold41');
@@ -8694,7 +8696,7 @@ function drawCup40(){
    button(line,'Cancelar torneio',()=>cupRequest40('cupCancel'),'danger41')
   }
  }else{
-  if(done)add(line,'b','prize41',c.won?'Campeão! +'+num40(c.awarded)+' gemas':'Campeão · '+label(c.champ));
+  if(done)add(line,'b','prize41',c.won?'Campeão! '+(c.rewardLabel||'+'+num40(c.awarded)+' gemas'):'Campeão · '+label(c.champ));
   if(joined)add(line,'b','',c.rank+'º no grupo '+'ABCDEFGH'[Math.floor(c.mine/c.cap)]+(c.qual?' · Top 16':'')+(!c.enrolled&&!done?' · Eliminado':''));
   if(c.enrolled&&!tour40.match)button(line,'Desistir',()=>cupRequest40('cupLeave'),'danger41');
   if(c.left)add(line,'small','',c.left+' em jogo')
@@ -8895,11 +8897,12 @@ function bind40(){
  const localDate=(id)=>{const v=$(id).value;return v?new Date(v).getTime():0};
  $('showCreateCup40').onclick=()=>{tour40.creating=true;tour40.fingerprint='';drawCup40();const now=new Date(),later=new Date(now.getTime()+3600000),start=new Date(now.getTime()+3900000);$('openAt40').value=new Date(now.getTime()-now.getTimezoneOffset()*60000).toISOString().slice(0,16);$('closeAt40').value=new Date(later.getTime()-later.getTimezoneOffset()*60000).toISOString().slice(0,16);$('startAt40').value=new Date(start.getTime()-start.getTimezoneOffset()*60000).toISOString().slice(0,16);$('newCup40').hidden=false;$('cupName40').focus()};
  $('cancelCreateCup40').onclick=()=>{tour40.creating=false;$('newCup40').hidden=true;tour40.fingerprint='';drawCup40()};
+ $('prizeType40').onchange=()=>{const type=$('prizeType40').value,isGems=type==='gems';$('prizeLabel40').textContent=isGems?'Quantidade de gemas do campeão':type==='skin'?'Prêmio: skin escolhida':'Prêmio: bundle';$('prize40').hidden=!isGems;$('prize40').required=isGems;$('prizeItem40').hidden=isGems;$('prizeItemLabel40').hidden=isGems;$('prizeItem40').innerHTML=type==='bundle'?'<option value="football-beta">Football Beta · 3 skins</option>':'<option value="1">Skin 1</option><option value="2">Skin 2</option><option value="3">Skin 3</option><option value="4">Skin 4</option><option value="5">Skin 5</option><option value="6">Skin 6</option><option value="7">Skin 7</option><option value="8">Skin 8</option><option value="9">Skin 9</option><option value="10">Skin 10</option><option value="11">Skin 11</option>'};
  $('newCup40').onsubmit=e=>{
   e.preventDefault();
   const openAt=localDate('openAt40'),closeAt=localDate('closeAt40'),startAt=localDate('startAt40');
   if(!(openAt>0&&closeAt>openAt&&startAt>closeAt)){notice40('Confira os horários: abertura, encerramento e início nessa ordem.');return}
-  if(staff40())cupRequest40('cupCreate',{title:$('cupName40').value.trim(),size:Number($('size41').value),prize:Number($('prize40').value),openAt,closeAt,startAt,botFill:$('botFill40').checked})
+  if(staff40())cupRequest40('cupCreate',{title:$('cupName40').value.trim(),size:Number($('size41').value),prizeType:$('prizeType40').value,prize:Number($('prize40').value),prizeItem:$('prizeItem40').value,openAt,closeAt,startAt,botFill:$('botFill40').checked})
  };
 
  renderWallet40()
