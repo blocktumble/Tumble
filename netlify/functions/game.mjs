@@ -305,12 +305,13 @@ function finish41(db,c,now){
  c.history.push({stage:c.stage,num:c.num,pairs});
  if(c.stage!=='final'){stage41(c,rounds41[rounds41.indexOf(c.stage)+1],1,wins,now);return}
  c.stage='done';c.active=[];c.matches=[];c.champ=wins[0];c.paid={};
- db.cupHistory??=[];db.cupHistory.push({id:c.id,title:c.title,size:c.size,prize:c.prize,champion:title41(c,c.champ),finishedAt:now});db.cupHistory=db.cupHistory.slice(-12);
+ db.cupHistory??=[];db.cupHistory.push({id:c.id,title:c.title,size:c.size,prize:c.prize,rewardLabel:c.rewardLabel,champion:title41(c,c.champ),finishedAt:now});db.cupHistory=db.cupHistory.slice(-12);
  for(const id of c.teams[c.champ].ids){
   const u=db.users[id];
   if(!u||!human(id)||c.withdrawn[id]||live(db.blocks[id],now))continue;
-  const amount=Math.min(Number.MAX_SAFE_INTEGER-gemCount(u),c.prize);
-  credit(u,amount);c.paid[id]=amount
+  if(c.prizeType==='skin'){u.skins=[...new Set([...(Array.isArray(u.skins)?u.skins:[0]),c.prizeItem])];c.paid[id]=c.rewardLabel}
+  else if(c.prizeType==='bundle'){u.skins=[...new Set([...(Array.isArray(u.skins)?u.skins:[0]),...football48])];c.paid[id]=c.rewardLabel}
+  else{const amount=Math.min(Number.MAX_SAFE_INTEGER-gemCount(u),c.prize);credit(u,amount);c.paid[id]=amount}
  }
 }
 function eliminate(db,m,id,now,byHit){
@@ -403,7 +404,7 @@ function cupView(c,actor,body,packets={},requestedKey=''){
  for(const m of log)label(m.vs);
  label(mine);label(c.champ);
  const rank=mine>=0?table41(c,Math.floor(mine/c.cap)).indexOf(mine)+1:0;
- const cup={id:c.id,title:c.title,size:c.size,prize:c.prize,stage:c.stage,num:c.num,starts:c.starts,ends:c.ends,openAt:c.openAt||0,closeAt:c.closeAt||0,startAt:c.startAt||0,botFill:c.botFill!==false,host:c.host,
+ const cup={id:c.id,title:c.title,size:c.size,prize:c.prize,prizeType:c.prizeType||'gems',prizeItem:c.prizeItem,rewardLabel:c.rewardLabel||Number(c.prize||0).toLocaleString('pt-BR')+' gemas',stage:c.stage,num:c.num,starts:c.starts,ends:c.ends,openAt:c.openAt||0,closeAt:c.closeAt||0,startAt:c.startAt||0,botFill:c.botFill!==false,host:c.host,
   groups:c.groups,cap:c.cap,counts,group,rows,names,rank,mine,log,bracket,pairs:c.stage==='groups'?pairs:[],enrolled:registered(c,actor),qual:c.qualified?.includes(mine),
   left:c.matches.filter(m=>m.win==null).length,champ:c.champ,awarded:c.paid?.[actor]||0,won:c.champ===mine};
  return {cup,match}
@@ -419,8 +420,11 @@ async function tournament(db,u,body,now,store){
   if(c&&c.stage!=='done')fail(409,'Já existe um torneio aberto.');
   const title=normalize(body.title).replace(/[\p{Cc}\p{Cf}<>]/gu,'').trim().slice(0,28);
   const size=body.size??1,openAt=Number(body.openAt)||now,closeAt=Number(body.closeAt)||0,startAt=Number(body.startAt)||0;
-  if(![1,2,3,4].includes(size)||!title||!validAmount(body.prize,0)||!Number.isFinite(openAt)||!Number.isFinite(closeAt)||!Number.isFinite(startAt)||closeAt<=openAt||startAt<closeAt||openAt<now-60000)fail(400,'Confira nome, formato, prêmio e horários. O início deve ser depois do fim das inscrições.');
-  db.cup=c={v:41,id:hex(10),title,prize:body.prize,size,groups:8,cap:size===1?64:32,host:actor,stage:'lobby',openAt,closeAt,startAt,botFill:body.botFill!==false,ids:[],people:{},withdrawn:{},slot:{},active:[],log:{},history:[],matches:[]};
+  const prizeType=['gems','skin','bundle'].includes(body.prizeType)?body.prizeType:'gems';
+  const prize=prizeType==='gems'?body.prize:0,prizeItem=prizeType==='skin'?Number(body.prizeItem):body.prizeItem;
+  if(![1,2,3,4].includes(size)||!title||(prizeType==='gems'&&!validAmount(prize,0))||(prizeType==='skin'&&(!Number.isInteger(prizeItem)||prizeItem<1||prizeItem>11))||(prizeType==='bundle'&&prizeItem!=='football-beta')||!Number.isFinite(openAt)||!Number.isFinite(closeAt)||!Number.isFinite(startAt)||closeAt<=openAt||startAt<closeAt||openAt<now-60000)fail(400,'Confira nome, formato, prêmio e horários. O início deve ser depois do fim das inscrições.');
+  const rewardLabel=prizeType==='gems'?Number(prize).toLocaleString('pt-BR')+' gemas':prizeType==='skin'?'Skin '+prizeItem:'Bundle Football Beta';
+  db.cup=c={v:41,id:hex(10),title,prize,prizeType,prizeItem,rewardLabel,size,groups:8,cap:size===1?64:32,host:actor,stage:'lobby',openAt,closeAt,startAt,botFill:body.botFill!==false,ids:[],people:{},withdrawn:{},slot:{},active:[],log:{},history:[],matches:[]};
   c.teams=teams41(c)
  }else if(act!=='cupStatus'){
   if(!c||c.id!==body.cup)fail(409,'O torneio mudou. Confira a lista.');
