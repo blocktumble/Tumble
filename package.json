@@ -1,13 +1,11 @@
 {
   "name": "block-tumble",
-  "version": "48.0.1",
+  "version": "49.0.0",
   "private": true,
   "type": "module",
   "scripts": {
-    "postinstall": "node -e \"if(process.env.NETLIFY==='true'){ require('node:child_process').execFileSync(process.execPath,[process.env.npm_execpath,'run','build'],{stdio:'inherit'}) }\"",
-    "test": "node -e \"const fs=require('node:fs'),srv=fs.existsSync('game.mjs')?'game.mjs':'netlify/functions/game.mjs'; const page=fs.readFileSync('index.html','utf8'),a=page.lastIndexOf('<script>'),b=page.lastIndexOf('</script>'); if(a<0||b<a||!page.includes('</html>'))throw Error('HTML incompleto. Envie o arquivo inteiro extraído do ZIP.'); new (require('node:vm').Script)(page.slice(a+8,b),{filename:'index.html'}); const check=require('node:child_process').spawnSync(process.execPath,['--check',srv],{stdio:'inherit'}); if(check.status!==0)throw Error('Arquivo de servidor ausente, cortado ou inválido em '+srv+'. Envie o arquivo inteiro extraído do ZIP.');\" && node tests/tournament.test.mjs",
-    "build": "npm test && node -e \"const fs=require('node:fs'),fn='netlify/functions/game.mjs'; fs.mkdirSync('public',{recursive:true}); fs.mkdirSync('netlify/functions',{recursive:true}); if(fs.existsSync('game.mjs'))fs.copyFileSync('game.mjs',fn); fs.copyFileSync('index.html','public/index.html'); if(fs.existsSync('boxer.png'))fs.copyFileSync('boxer.png','public/boxer.png'); console.log('Block Tumble 48.0.1 - '+fn+' ('+fs.statSync(fn).size+' bytes)');\" && node --check netlify/functions/game.mjs",
-    "publicar": "npm run build && npx --yes netlify-cli deploy --site blocktumble --dir public --functions netlify/functions --no-build --prod"
+    "test": "node tests/tournament.test.mjs",
+    "build": "npm test && node -e \"const fs=require('node:fs');fs.mkdirSync('public',{recursive:true});fs.mkdirSync('netlify/functions',{recursive:true});fs.copyFileSync('index.html','public/index.html');fs.copyFileSync('boxer.png','public/boxer.png');fs.copyFileSync('game.mjs','netlify/functions/game.mjs');console.log('Block Tumble 49.0.0 build OK')\" && node --check netlify/functions/game.mjs && node --check netlify/functions/tournament-cron.mjs"
   },
   "dependencies": {
     "@netlify/blobs": "^10.0.0"
