@@ -7749,7 +7749,7 @@ async function server(action,fields={}){
  }catch(e){if(e.name==='AbortError')throw Error('A resposta demorou demais. Tente de novo.');if(e instanceof TypeError)throw Error('Sem conexão com o servidor. Tente de novo.');throw e}
  finally{clearTimeout(timeout)}
 }
-const OWNER_ID='719614',COOWNER_ID='890106';
+const OWNER_ID='819399',COOWNER_ID='929245';
 let moderationReady=false,authBusy=false,soloMode=false;
 const fixedRole=id=>String(id)===OWNER_ID?'owner':String(id)===COOWNER_ID?'coowner':'';
 const canBan=p=>!!p&&['owner','coowner'].includes(privilege)&&String(p.id)!==OWNER_ID&&

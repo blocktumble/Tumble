@@ -87,7 +87,7 @@ async function read48(store,key){
  return latest?{...latest,etag:latest.etag||tag}:null
 }
 
-const OWNER_ID='719614',COOWNER_ID='890106';
+const OWNER_ID='819399',COOWNER_ID='929245';
 const day=86400000, hashPass=promisify(scrypt);
 const hex=n=>randomBytes(n).toString('hex');
 const sha=s=>createHash('sha256').update(s).digest('hex');
