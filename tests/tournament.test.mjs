@@ -23,6 +23,8 @@ assert.match(html, /startAt40/);
 assert.match(html, /boxer\.png/);
 assert.match(html, /p\.punch<=0\|\|p\.dashUsed48/);
 assert.match(game, /tickScheduledTournament/);
+assert.match(game, /staff=roleOf\(db,u\)/, 'Vega autorizada deve poder criar torneios no servidor');
+assert.match(html, /\['owner','coowner','vega'\]\.includes\(privilege\)/, 'A interface deve exibir criação para Vega');
 assert.match(game, /startCup41\(db,c,now\)/);
 assert.match(game, /botFill/);
 assert.match(cron, /tickScheduledTournament/);
