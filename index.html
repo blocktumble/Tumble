@@ -138,6 +138,8 @@ p{margin:0;line-height:1.32}
 #manual *{touch-action:pan-y}
 #panel .big{flex-shrink:0}
 @media(max-height:550px) and (orientation:landscape){#manual .credit{margin-top:0}#manual .lesson{margin:0}}
+#distance44,#distanceOut44{display:none!important}
+.matchIntro41{display:grid;gap:.65em;margin:.8em 0;padding:1em;border:2px solid #ffd45b;border-radius:1em;background:linear-gradient(135deg,#123f8e,#172b68);text-align:center}.matchSides41{display:grid;grid-template-columns:1fr 1fr;gap:.6em}.matchSide41{display:grid;gap:.3em;padding:.7em;border-radius:.7em;background:#ffffff16}.matchSide41:first-child{border:1px solid #47c7ff}.matchSide41:last-child{border:1px solid #ff6878}.cupHistory41{display:grid;gap:.55em;margin-top:1em}.cupHistoryCard41{display:grid;gap:.2em;padding:.8em;border:2px solid #8ddfff;border-radius:.8em;background:linear-gradient(145deg,#164a9f,#102b70);box-shadow:inset 0 2px #ffffff24}.cupHistoryCard41 .winner41{color:#ff454f;text-shadow:0 1px #5c0714}.cupHistoryCard41 small{opacity:.8}
 </style>
 <style>#game,#game *,#account,#account *{font-family:Lilita,Nunito,Arial,sans-serif!important;font-weight:400;font-synthesis:none}
 #game[data-screen="menu"] .score,#game[data-screen="menu"] .tool,#how{background:linear-gradient(#3079e3,#164abb);border-color:#123277;box-shadow:0 .18em 0 #133070,inset 0 .15em 0 #ffffff47,inset 0 -.25em 0 #0a32974d}
@@ -996,7 +998,7 @@ header{z-index:4}
 #hub40 #cupContent40 small{color:#bee6ff;margin:0;font-size:.82em}
 #cupContent40 b,#cupContent40 strong{font-weight:400}
 .cupHero41,.tabs41,.action41,.groups41{display:flex;align-items:center;justify-content:space-between;gap:.5em;margin:0 0 .55em}
-.cupHero41>div{text-align:left}
+.cupHero41{position:relative;isolation:isolate;min-height:7.2em;padding:.8em 1em;border:2px solid #ffd86a;border-radius:1em;overflow:hidden;background:linear-gradient(90deg,#102c78f2 0%,#174da9df 58%,#123d87a8 100%),url('/boxer.png') right center/auto 145% no-repeat;box-shadow:inset 0 2px #ffffff55,0 4px #0b1b50}.cupHero41>div{text-align:left;max-width:72%}
 #hub40 #cupContent40 .prize41{color:#ffe785}
 .tabs41{background:#07205568;padding:.24em;border-radius:1em}
 .tabs41 button{flex:1}
@@ -1073,7 +1075,23 @@ header{z-index:4}
 #game #home .stack48 button.side48[id] span{display:block;position:static!important;inset:auto!important;background:none!important;border:0!important;box-shadow:none!important;margin:0!important;padding:0!important;transform:none!important;line-height:1.15}
 #game #home .stack48 button.side48[id] i svg{margin:0!important;max-width:69%;max-height:69%}
 
-</style></head>
+</style>
+<style id="blocktumble-visual-refresh">
+/* Atualização visual: loja em tela cheia e interface cartoon */
+#extras:has(#skins:not([hidden])){width:100vw;height:100dvh;max-width:none;max-height:none;border:0;border-radius:0;box-shadow:none;padding:0;overflow:hidden;background:linear-gradient(160deg,#27aaf6 0%,#1765ce 52%,#113d9b 100%)}
+#extras:has(#skins:not([hidden])) .extraTop{padding:clamp(12px,2.2vh,24px) clamp(16px,3vw,38px);min-height:64px}
+#extras:has(#skins:not([hidden])) #sections{height:calc(100dvh - 64px);max-height:none;overflow:auto;padding:clamp(10px,2vw,26px)}
+#extras:has(#skins:not([hidden])) #skins{min-height:100%;grid-template-columns:minmax(220px,.95fr) minmax(300px,1.15fr);gap:clamp(12px,2vw,28px)}
+#extras:has(#skins:not([hidden])) #lookHero{height:min(76dvh,760px);min-height:300px}
+#extras:has(#skins:not([hidden])) #catalog48{max-height:56dvh;min-height:32dvh}
+#recenter{display:none!important}
+#home button:not(.tool){border:2px solid #14245f;box-shadow:0 4px 0 #111c52,inset 0 2px 0 #ffffffa8, inset 0 -3px 0 #4a1c4b35;text-shadow:0 2px 0 #18336e;filter:drop-shadow(0 2px 1px #061c5260)}
+#home button:not(.tool) svg{filter:drop-shadow(0 2px 0 #17265c88)}
+#home .side48{background:linear-gradient(180deg,#46caff,#1677df)!important;color:#fff!important}
+#home #play{background:linear-gradient(180deg,#ffe86b,#ffad19)!important;color:#71320a!important;text-shadow:0 2px #fff1a8!important;box-shadow:0 5px 0 #9d4c0d,inset 0 3px #fff8c7!important}
+#home #play svg{color:#71320a}
+</style>
+</head>
 <body>
 <svg id="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
 <defs>
@@ -1176,7 +1194,7 @@ header{z-index:4}
  <div id="clock" hidden><svg viewBox="0 0 32 34"><g stroke="#fff" stroke-width="3.3" fill="none" stroke-linecap="round"><circle cx="16" cy="19" r="12"/><path d="M12 2H20M16 3V6M16 12V19L21 22M26 9L28 7"/></g></svg><span id="timeValue">00:00</span><span id="stage40" hidden></span><small id="ping48" hidden></small></div>
  <div class="tools"><button id="bank40" aria-label="Saldo de gemas e loja"><svg><use href="#gem40"/></svg><b id="balance40">0</b><span>+</span></button>
   <button class="tool" id="adminOpen" hidden aria-label="Admin" title="Painel de admin"><svg viewBox="0 0 32 36"><path d="M16 2L30 7V16Q30 27 16 34Q2 27 2 16V7Z" fill="#ffca18" stroke="#723600" stroke-width="2"/><path d="M16 5L27 9V15Q27 24 16 30Z" fill="#fff397"/><path d="M16 8L19 14L25 14L20 19L21 25L16 22L11 25L12 19L7 14L13 14Z" fill="#8341bd"/></svg><span>Admin</span></button>
-  <button id="recenter" class="tool" title="Centralizar a câmera (R)" aria-label="Centralizar câmera" hidden><svg><use href="#orbitIcon"/></svg></button>
+  <button id="recenter" class="tool" title="Centralizar a câmera (R)" aria-label="Centralizar câmera" hidden disabled><svg><use href="#orbitIcon"/></svg></button>
   <button class="tool" id="settingsBtn" aria-label="Configurações"><svg class="icon48" aria-hidden="true" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.45" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9H8M14 9H28M4 23H18M24 23H28"/><circle cx="11" cy="9" r="3.5"/><circle cx="21" cy="23" r="3.5"/></svg></button><button id="leave41" class="tool" aria-label="Sair da partida" hidden><svg viewBox="0 0 24 24" stroke="white" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M10 4H5Q3 4 3 6V18Q3 20 5 20H10M9 12H21M16 7L21 12 16 17"/></svg></button>
  </div>
 </header>
@@ -1306,9 +1324,36 @@ header{z-index:4}
   <form id="newCup40" hidden>
    <label for="cupName40">Nome do torneio</label>
    <input id="cupName40" required maxlength="28" autocomplete="off" placeholder="Copa Tumble">
+   <label for="openAt41">Abertura das inscrições</label><input id="openAt41" type="datetime-local" required>
+   <label for="closeAt41">Encerramento das inscrições</label><input id="closeAt41" type="datetime-local" required>
+   <label for="startAt41">Início do torneio</label><input id="startAt41" type="datetime-local" required>
+   <label class="opt41"><input id="botFill41" type="checkbox"> OWNER / CO-OWNER: bots completam todas as vagas não preenchidas</label>
+   <small>Se desativado, o torneio só começa quando houver participantes reais suficientes em cada grupo.</small>
    <label for="size41">Formato</label><select id="size41"><option value="1">1v1 · Individual</option><option value="2">2v2 · Duplas</option><option value="3">3v3 · Trios</option><option value="4">4v4 · Quartetos</option></select>
-   <label for="prize40">Prêmio do campeão em gemas</label>
+   <label for="groups41">Quantidade de grupos</label>
+   <input id="groups41" type="number" inputmode="numeric" min="2" max="16" step="1" required value="8">
+   <label for="cap41">Times por grupo</label>
+   <input id="cap41" type="number" inputmode="numeric" min="8" max="128" step="2" required value="64">
+   <label for="matches41">Partidas por time na fase de grupos</label>
+   <input id="matches41" type="number" inputmode="numeric" min="1" max="7" step="1" required value="7">
+   <label for="qualify41">Classificados por grupo</label>
+   <input id="qualify41" type="number" inputmode="numeric" min="1" max="128" step="1" required value="16">
+   <label for="phases41">Fases adicionais (uma por linha)</label>
+   <textarea id="phases41" rows="3" placeholder="8,32,7,16&#10;4,32,7,8"></textarea>
+   <small>Formato: grupos, times por grupo, partidas por time, classificados por grupo. A fase seguinte precisa ter exatamente a quantidade de vagas da fase anterior.</small>
+   <label for="prize40">Prêmio padrão do campeão em gemas</label>
    <input id="prize40" type="number" inputmode="numeric" min="0" step="1" required value="100">
+   <label for="champGems40">Top 1 · gemas extras</label><input id="champGems40" type="number" min="0" step="1" value="0">
+   <label for="champTitle40">Top 1 · título ao lado do nome</label><input id="champTitle40" maxlength="16" placeholder="W">
+   <label for="champSkins40">Top 1 · IDs das skins (separados por vírgula)</label><input id="champSkins40" placeholder="1, 3, 5">
+   <label for="secondGems40">Top 2 · gemas</label><input id="secondGems40" type="number" min="0" step="1" value="1000">
+   <label for="top4Gems40">Top 3–4 · gemas por jogador</label><input id="top4Gems40" type="number" min="0" step="1" value="500">
+   <label for="top8Gems40">Top 5–8 · gemas por jogador</label><input id="top8Gems40" type="number" min="0" step="1" value="100">
+   <label for="prizeRules41">Premiações personalizadas (opcional)</label>
+   <textarea id="prizeRules41" rows="4" placeholder="1-1,0,W,1|2|3&#10;2-2,1000,,&#10;3-3,500,,&#10;4-8,100,,"></textarea>
+   <small>Uma regra por linha: colocação inicial-final, gemas, título, IDs das skins separados por |. Ex.: 1-1,0,W,1|2|3 entrega 3 skins e o título W ao campeão.</small>
+   <small>O prêmio padrão é somado à premiação personalizada do campeão.</small>
+   <small>Grupos × classificados deve formar uma chave eliminatória de 2 a 256 times.</small>
    <button class="gold40" id="publish40">Criar torneio</button>
   </form>
  </section>
@@ -5574,8 +5619,8 @@ function drawSky(){
  const sky=$('sky'),s=min(devicePixelRatio||1,1.65,2300/max(W,H)),rand=rng(71235);
  sky.width=W*s;sky.height=H*s;const c=sky.getContext('2d');c.scale(s,s);
  $('stars').replaceChildren();
- const day=lobby.visible,u=min(W,H),horizon=day?.54:.41;
- c.fillStyle=gradient(c,0,0,0,H,day?[[0,'#1768dc'],[.23,'#27aff6'],[.43,'#74dfff'],[.62,'#defcff'],[1,'#5ca6fb']]:[[0,'#1a1673'],[.22,'#6042d5'],[.43,'#c476e8'],[.56,'#ff9abf'],[.75,'#6337b8'],[1,'#120c43']]);
+ const day=true,u=min(W,H),horizon=.54;
+ c.fillStyle=gradient(c,0,0,0,H,[[0,'#1768dc'],[.23,'#27aff6'],[.43,'#74dfff'],[.62,'#defcff'],[1,'#5ca6fb']]);
  c.fillRect(0,0,W,H);
  const glow=c.createRadialGradient(.47*W,.32*H,0,.47*W,.32*H,max(W,H)*.52);
  glow.addColorStop(0,day?'#affbff9c':'#ffb9fd69');glow.addColorStop(1,'#d2faff00');
@@ -5639,8 +5684,8 @@ const uniforms48=Array.from({length:3},(_,i)=>{
  image.src='data:image/png;base64,'+$('uniform48'+i).textContent;
  return entry
 });
-const skinTones48=['#e59962','#ffddbd','#fac996','#dc9761','#bd784b','#975633','#78402c','#522f25','#351f1a'];
-const toneLabels48=['Original','Marfim','Areia','Pêssego','Mel','Canela','Castanho','Café','Ébano'];
+const skinTones48=['#e59962','#ef62b6','#24242c','#75452f','#f2c62e','#f4f4f4','#e43c45'];
+const toneLabels48=['Cor normal','Rosa','Preto','Marrom','Amarelo','Branco','Vermelho'];
 const pivots=[
  [-1,0,.455,-.015],[0,0,.575,-.014],
  [1,.232,.903,-.033],[2,.365,.81,-.034],[3,.434,.738,-.035],[4,.551,.61,-.011],
@@ -5953,13 +5998,6 @@ function animatePlayer(p,delta,menu=false){
   poseFist(p,power,wind);
  }
  if(!menu&&(!p.i||p.dive||p.rag||p.land))footContact(p);
- if(!menu&&p===user&&victoryUntil41){
-  const u=clamp(1-(victoryUntil41-performance.now())/1250,0,1),a=smooth(u*6);
-  pivot.position.y+=abs(sin(PI*u*2))*.27*a;
-  pivot.rotation.z=.13*sin(u*PI*4);b[6].rotation.x=-.16*a;
-  for(const i of [2,7]){b[i].rotation.x*=1-a;b[i].rotation.z=mix(b[i].rotation.z,(i===2?1:-1)*(1.58+.22*sin(u*TAU*2)),a)}
-  p.glove.visible=false
- }
  shadow.visible=menu?!displayingSkins():!fall&&p.hasGround;
  shadow.position.y=((p.ground||0)+.018-p.y)/SIZE;
  const dist=max(0,p.y-(p.ground||0));shadow.material.opacity=clamp(.8-.19*dist,.22,.8);
@@ -6539,7 +6577,7 @@ function diveNow(p,x,z){
 }
 // A colisão entre os jogadores ocorre depois de todos se moverem.
 function resolveBodies(){
- for(const a of players)charge48(a);
+ // Dash sozinho não causa bombado; o impacto forte é validado no soco durante o dash.
 
  for(const a of players)if(a.active&&!a.peer)for(const b of players){
   if(a===b||!b.active||abs(a.y-b.y)>1.5)continue;
@@ -6968,6 +7006,10 @@ function charge48(p){
 }
 function hitPunch(p,charge=null,event=null){
  p.contact48=null;p.hitAt48=simTime;
+ // Só considera bombado se o jogador apertou soco durante o dash e acertou de frente.
+ const dashAge=simTime-p.dashAt48,dashSpeed=Math.hypot(p.vx,p.vz),dashDir=Math.atan2(p.vx,p.vz);
+ const canBomb=p.dive>.075&&dashAge>=0&&dashAge<=.46&&dashSpeed>=6.25&&dashSpeed<=15;
+
 
  if(net.running){
   if(p.i){p.swing40++;p.hit40='';p.aim40=p.punchYaw}
@@ -6977,7 +7019,7 @@ function hitPunch(p,charge=null,event=null){
  let impactX=p.x+fx,impactY=p.y+1.15,impactZ=p.z+fz,strong=false;
  addFX('swing',p.x+fx*.98,p.y+1.31,p.z+fz*.98,.224,1.19,p.punchYaw,p.look40);
  for(let b of players){
-  if(b===p||allies41(p,b)||!b.active||b.out||b.punched>0||abs(b.y-p.y)>1.29||charge&&b!==charge)continue;
+  if(b===p||allies41(p,b)||!b.active||b.out||b.punched>0||abs(b.y-p.y)>1.29)continue;
   let x=b.x-p.x,z=b.z-p.z,d=Math.hypot(x,z);
   if(d<nearest&&(d<.65||fx*x+fz*z>d*.51)){nearest=d;victim=b}
  }
@@ -7003,9 +7045,11 @@ function hitPunch(p,charge=null,event=null){
   if(net.running){
    if(p.i)p.hit40=b.member40;else net.hit=b.member40
   }
-  const forced=b===charge&&centerHit48(event);
+  const proof=[p.x,p.y,p.z,b.x,b.y,b.z,dashDir,dashSpeed,p.dive,dashAge];
+  const punchAngle=Math.atan2(Math.sin(p.punchYaw-dashDir),Math.cos(p.punchYaw-dashDir));
+  const forced=canBomb&&Math.abs(punchAngle)<=.34&&centerHit48(proof);
   if(forced){
-   p.contact48=event;p.vx*=.55;p.vz*=.55;p.cool=max(p.cool,.38);
+   p.contact48=proof;p.vx*=.55;p.vz*=.55;p.cool=max(p.cool,.38);
    if(!p.i){toast40('Bombado!');sound(6,.5)}
   }
   const impact=punchImpact(b,p.punchYaw,forced,p.member40||profile.id,p.i?p.swing40:net.swing);
@@ -8565,7 +8609,7 @@ function defeat40(p,reason){
  })()
 }
 
-const tour40={info:null,match:null,pending:false,timer:0,version:0,fingerprint:'',errors:0,initial:0,transition:0};
+const tour40={info:null,match:null,history:[],pending:false,timer:0,version:0,fingerprint:'',errors:0,initial:0,transition:0};
 let win41=false;
 const phase40={lobby:'Inscrições abertas',groups:'Grupos',r1:'1ª rodada',r2:'2ª rodada',oitavas:'Oitavas',quartas:'Quartas',semi:'Semifinais',sideFinal:'Final do lado',final:'Grande final',done:'Resultado'};
 const notice40=s=>$('notice40').textContent=s;
@@ -8575,7 +8619,7 @@ const registered40=waiting40;
 function resetCup40(){
  group41=undefined;cupId41='';
  clearTimeout(tour40.timer);clearTimeout(tour40.transition);
- Object.assign(tour40,{quit:null,next:null,info:null,match:null,pending:false,version:tour40.version+1,fingerprint:'',errors:0})
+ Object.assign(tour40,{quit:null,next:null,info:null,match:null,history:[],pending:false,version:tour40.version+1,fingerprint:'',errors:0})
 }
 function showHub40(cup){
  if(!$('hub40').open){clearControls();$('hub40').showModal()}
@@ -8594,7 +8638,7 @@ const rounds41=['r1','r2','oitavas','quartas','semi','sideFinal','final'];
 function drawCup40(){
  if(!viewing40())return;
  const box=$('cupContent40'),form=$('newCup40'),c=tour40.info;
- const finger=JSON.stringify([c,tab41,side41,round41,online40(),staff40()]);
+ const finger=JSON.stringify([c,tour40.history,tab41,side41,round41,online40(),staff40(),tour40.match?Math.floor(Date.now()/1000):0]);
  if(finger===tour40.fingerprint)return;
  tour40.fingerprint=finger;
  const y=box.querySelector?.('.rows41')?.scrollTop||0;
@@ -8605,25 +8649,58 @@ function drawCup40(){
  if(!online40()){add(box,'p','info41','Entre na sua conta no site para disputar e acompanhar os torneios.');return}
  if(!c){
   add(box,'h3','',tour40.pending?'Consultando torneios…':'Nenhum torneio aberto');
-  add(box,'p','info41','Oito grupos disputam sete partidas. Os 16 melhores de cada grupo avançam para o mata-mata.');return
+  add(box,'p','info41','Os torneios encerrados ficam registrados aqui.');
+  const history=add(box,'div','cupHistory41');
+  if(!tour40.history.length)add(history,'p','info41','Ainda não há torneios finalizados.');
+  tour40.history.slice(0,3).forEach((h,i)=>{
+   const card=add(history,'article','cupHistoryCard41');
+   add(card,'b','',h.title||'Torneio');
+   add(card,'strong','winner41','CAMPEÃO: '+(h.champion||'A definir'));
+   add(card,'small','',new Date(h.finishedAt||0).toLocaleString('pt-BR')+' · '+(h.size||1)+'v'+(h.size||1));
+   add(card,'span','',Number(h.prize||0).toLocaleString('pt-BR')+' gemas');
+  });
+  return
  }
  if(c.id!==cupId41){tab41='rank';side41=0;round41=-1;cupId41=c.id}
  const lobby=c.stage==='lobby',done=c.stage==='done',teams=c.size>1,joined=c.mine>=0;
  const label=n=>c.names[n]||'A definir';
  const bar=add(box,'div','cupHero41'),meta=add(bar,'div','');
- add(meta,'small','',c.size+'v'+c.size+'   /   '+(c.stage==='groups'?'Partida '+c.num+' de 7':phase40[c.stage]));
+ add(meta,'small','',c.size+'v'+c.size+'   /   '+(c.stage==='groups'?`Fase ${c.phaseIndex+1}/${c.phaseCount} · Partida ${c.num} de ${c.matchesPerGroup||7}`:(c.stageLabel||phase40[c.stage]||c.stage)));
  add(meta,'h3','',c.title);add(bar,'b','prize41',num40(c.prize)+' gemas'+(teams?' por pessoa':''));
  const line=add(box,'div','action41');
+ if(tour40.match&&!net.cup){
+  const m=tour40.match,now=Date.now();
+  if(m.countdownAt){
+   const remaining=Math.max(0,Math.ceil((m.starts-now)/1000));
+   const intro=add(box,'section','matchIntro41');add(intro,'h3','','PARTIDA CONFIRMADA');
+   const sides=add(intro,'div','matchSides41');
+   const teamIds=[...new Set(m.players.map(p=>p.team))].slice(0,2);
+   teamIds.forEach((team,i)=>{
+    const side=add(sides,'div','matchSide41');add(side,'b','',i===0?'LADO AZUL':'LADO VERMELHO');
+    m.players.filter(p=>p.team===team).forEach(x=>add(side,'span','',x.name||'Jogador'));
+   });
+   add(intro,'strong','',`COMEÇA EM ${remaining} SEGUNDOS`);
+  }else{
+   const remaining=Math.max(0,Math.ceil((m.checkinEnds-now)/1000));
+   add(line,'b','',`Tempo para apertar PLAY: ${Math.floor(remaining/60)}:${String(remaining%60).padStart(2,'0')}`);
+   if(!m.ready)button(line,'PLAY',()=>cupRequest40('cupReady'),'gold41');
+   else add(line,'b','',`PLAY confirmado · ${m.readyCount}/${m.required} jogadores`)
+  }
+ }
  if(lobby){
-  if(!joined)button(line,teams?'Entrar em um time':'Inscrever-se',()=>cupRequest40('cupJoin',{group:c.group}),'gold41');
-  else{add(line,'b','','Grupo '+'ABCDEFGH'[Math.floor(c.mine/c.cap)]+' · '+label(c.mine));button(line,'Sair',()=>cupRequest40('cupLeave'))}
+  const openNow=Date.now()>=(c.openAt||0)&&Date.now()<(c.closeAt||Infinity);
+  if(!joined){
+   if(openNow){button(line,teams?'Entrar em um time':'Inscrever-se',()=>cupRequest40('cupJoin',{group:c.group}),'gold41');add(line,'small','',`Inscrições encerram ${new Date(c.closeAt).toLocaleString('pt-BR')}`)}
+   else add(line,'b','',Date.now()<(c.openAt||0)?'Inscrições abrem em '+new Date(c.openAt).toLocaleString('pt-BR'):'Inscrições encerradas · início '+new Date(c.startAt).toLocaleString('pt-BR'));
+  }else{add(line,'b','','Grupo '+(Math.floor(c.mine/c.cap)+1)+' · '+label(c.mine));button(line,'Sair',()=>cupRequest40('cupLeave'))}
   if(staff40()){
-   button(line,'Iniciar com bots',()=>cupRequest40('cupStart'),'mint41');
+   if(Date.now()>=(c.startAt||0))button(line,'Iniciar torneio',()=>cupRequest40('cupStart'),'mint41');
+   else add(line,'small','','Início automático: '+new Date(c.startAt).toLocaleString('pt-BR')+(c.botFill?' · bots ativados':' · sem bots'));
    button(line,'Cancelar torneio',()=>cupRequest40('cupCancel'),'danger41')
   }
  }else{
-  if(done)add(line,'b','prize41',c.won?'Campeão! +'+num40(c.awarded)+' gemas':'Campeão · '+label(c.champ));
-  if(joined)add(line,'b','',c.rank+'º no grupo '+'ABCDEFGH'[Math.floor(c.mine/c.cap)]+(c.qual?' · Top 16':'')+(!c.enrolled&&!done?' · Eliminado':''));
+  if(done)add(line,'b','prize41',c.won?'Campeão! +'+num40(c.awarded?.gems||0)+' gemas':'Campeão · '+label(c.champ));
+  if(joined)add(line,'b','',c.rank+'º no grupo '+(Math.floor(c.mine/c.cap)+1)+(c.qual?' · Classificado':'')+(!c.enrolled&&!done?' · Eliminado':''));
   if(c.enrolled&&!tour40.match)button(line,'Desistir',()=>cupRequest40('cupLeave'),'danger41');
   if(c.left)add(line,'small','',c.left+' em jogo')
  }
@@ -8635,15 +8712,15 @@ function drawCup40(){
  if(tab41==='rank'){
   const row=add(box,'div','groups41');
   for(const [i,n] of c.counts.entries()){
-   const btn=button(row,'ABCDEFGH'[i],()=>{group41=i;cupRequest40('cupStatus',{group:i})},i===c.group?'on41':'');
+   const btn=button(row,'Grupo '+(i+1),()=>{group41=i;cupRequest40('cupStatus',{group:i})},i===c.group?'on41':'');
    if(lobby)add(btn,'small','',n+'/'+(c.size*c.cap))
   }
-  add(box,'p','info41',lobby?'Escolha o grupo'+(teams?' e entre no mesmo time dos seus amigos':'')+'. Bots completam as vagas.':'Top 16 em verde · Vitória vale 3 pontos. Desempate por saldo de sobreviventes, eliminações e sorteio.');
+  add(box,'p','info41',lobby?'Escolha o grupo'+(teams?' e entre no mesmo time dos seus amigos':'')+'. '+(c.botFill?'Bots completam as vagas.':'Sem bots: vagas vazias não são preenchidas.'):'Classificados em verde · Vitória vale 3 pontos. Desempate por saldo de sobreviventes, eliminações e sorteio.');
   const list=add(box,'div','rows41');
   const head=add(list,'div','row41 header41');
   for(const txt of ['#',teams?'Equipe':'Jogador','Pts','V','D','J'])add(head,'b','',txt);
   c.rows.forEach((r,i)=>{
-   const a=add(list,'div','row41'+(!lobby&&i<16?' top41':'')+(r.n===c.mine?' me41':''));
+   const a=add(list,'div','row41'+(!lobby&&i<(c.qualify||16)?' top41':'')+(r.n===c.mine?' me41':''));
    add(a,'span','',i+1);
    const name=add(a,'div','');
    add(name,'b','',label(r.n)+(c.mine===r.n?' · Você':''));
@@ -8658,7 +8735,7 @@ function drawCup40(){
    const a=add(list,'div','action41');add(a,'span','',name+' · '+label(m.vs));add(a,'b',m.win?'won41':'lost41',m.win?'Vitória':'Derrota')
   }
   c.log.forEach((m,i)=>item('Jogo '+(i+1),m));
-  for(const r of c.bracket)for(const m of r.pairs)if((m.a===c.mine||m.b===c.mine)&&m.win!=null)item(phase40[r.stage],{vs:m.a===c.mine?m.b:m.a,win:m.win===c.mine});
+  for(const r of c.bracket)for(const m of r.pairs)if((m.a===c.mine||m.b===c.mine)&&m.win!=null)item(r.label||phase40[r.stage]||r.stage,{vs:m.a===c.mine?m.b:m.a,win:m.win===c.mine});
   if(c.enrolled&&!c.log.length)add(list,'p','info41','As partidas desse grupo vão aparecer aqui.')
  }else{
   add(box,'p','info41','Dois lados com 64 classificados. Os campeões de cada lado disputam a grande final.');
@@ -8667,11 +8744,11 @@ function drawCup40(){
   for(const [s,label] of ['Lado A','Lado B'].entries())button(choose,label,()=>{side41=s;drawCup40()},side41===s?'on41':'');
   const sel=add(choose,'select','');
   sel.setAttribute('aria-label','Rodada da chave');
-  rounds41.forEach((key,i)=>{let op=add(sel,'option','',phase40[key]);op.value=i;op.disabled=!c.bracket[i]});
+  c.bracket.forEach((r,i)=>{let op=add(sel,'option','',r.label||r.stage);op.value=i;});
   const idx=round41<0?c.bracket.length-1:round41;
   sel.value=idx;sel.onchange=()=>{round41=Number(sel.value);drawCup40()};
   const tree=add(box,'div','tree41 rows41');
-  const pairs=(r,side)=>r===6?c.bracket[r]?.pairs:c.bracket[r]?.pairs.slice(side*(32>>r),(side+1)*(32>>r));
+  const pairs=(r,side)=>{const all=c.bracket[r]?.pairs||[];const half=Math.ceil(all.length/2);return r===c.bracket.length-1?all:all.slice(side*half,(side+1)*half)};
   const ms=pairs(idx,side41),next=pairs(idx+1,side41)||[];
   function card(el,m){
    const n=add(el,'div','pair41');
@@ -8679,20 +8756,24 @@ function drawCup40(){
     const w=m?.win,txt=add(n,'div',(w==null?'':w===id?'won41':'lost41')+(id===c.mine?' my41':''),label(id));
     add(txt,'b','',w==null?'·':w===id?'1':'0')
    }
-   if(m?.sim)n.title='Resultado simulado entre bots ou por ausência'
+   if(m?.doubleWO){n.title='W.O. duplo: os dois lados foram eliminados';add(n,'small','lost41','W.O. DUPLO · ambos eliminados')}else if(m?.bye){n.title='Avanço automático por vaga vazia';add(n,'small','won41','AVANÇO AUTOMÁTICO')}else if(m?.sim)n.title='Resultado simulado entre bots ou por ausência'
   }
-  if(idx===6){
-   const a=add(tree,'div','final41');add(a,'b','',phase40.final);card(a,ms[0])
+  if(idx===c.bracket.length-1){
+   const a=add(tree,'div','final41');add(a,'b','',c.bracket[idx]?.label||'Final');card(a,ms[0])
   }else{
-   const list=idx===5?c.bracket[idx].pairs:ms;
+   const list=ms;
    for(let j=0;j<list.length;j+=2){
     const a=add(tree,'div','duo41'),b=add(a,'div','from41'),to=add(a,'div','to41');
     card(b,list[j]);card(b,list[j+1]);
-    add(to,'small','',phase40[rounds41[idx+1]]);
+    add(to,'small','',c.bracket[idx+1]?.label||'Próxima rodada');
     card(to,next[j/2]||{a:list[j]?.win??undefined,b:list[j+1]?.win??undefined})
    }
   }
   tree.scrollTop=y
+ }
+ if(tour40.history.length){
+  const hist=add(box,'div','cupHistory41');add(hist,'h3','','Torneios anteriores');
+  tour40.history.slice(0,2).forEach(h=>{const card=add(hist,'article','cupHistoryCard41');add(card,'b','',h.title||'Torneio');add(card,'strong','winner41','CAMPEÃO: '+(h.champion||'A definir'));add(card,'small','',new Date(h.finishedAt||0).toLocaleString('pt-BR'));});
  }
 }
 function resetRound40(){
@@ -8713,7 +8794,7 @@ function beginCup40(data){
   clock,swing:0,hit:'',aim:0,breaks:[],driver:m.driver,finished:false,acked:false});
  startMatch();resumeMatch48(m.players);syncPeers({players:m.players,now:data.now,rtt:data.rtt||0});
  const size=tour40.info.size;
- $('stage40').textContent=phase40[m.stage]+(m.stage==='groups'?' '+m.number+'/7':'')+' · '+size+'v'+size;
+ $('stage40').textContent=(m.stageLabel||phase40[m.stage]||m.stage)+(m.stage==='groups'?' '+m.number+'/'+(tour40.info?.matchesPerGroup||7):'')+' · '+size+'v'+size;
  toast40(size>1?'Seu time tem o nome em azul.':'Vença o duelo!')
 }
 function refreshDriver40(m){
@@ -8735,7 +8816,7 @@ function received40(data,action){
   if(!$('hub40').open)$('hub40').showModal();
   $('cup40Panel').hidden=false;$('hubTitle40').textContent='Torneios';tour40.fingerprint=''
  }
- tour40.info=data.cup||null;tour40.match=m;
+ tour40.info=data.cup||null;tour40.history=Array.isArray(data.history)?data.history.slice(0,3):tour40.history;tour40.match=m;
  const before=wallet40.gems;
  walletFrom40(data);
  if(old&&old.key!==m?.key){
@@ -8749,14 +8830,12 @@ function received40(data,action){
  drawCup40();
  if(m&&old?.key!==m.key){
   const arrived=performance.now();
-  if(!old||m.starts-data.now<3500)beginCup40(data);
+  if(m.countdownAt&&m.starts<=data.now+300)beginCup40(data);
   else{
-   notice40('Próxima partida em instantes.');
-   tour40.transition=setTimeout(()=>{
-    if(tour40.match?.key===m.key)beginCup40({...data,now:data.now+performance.now()-arrived})
-   },1900)
+   notice40(m.countdownAt?'Partida confirmada. Prepare-se!':m.ready?'PLAY confirmado. Aguardando os demais.':'Aperte PLAY em até 3 minutos.');
+   tour40.transition=setTimeout(()=>{if(tour40.match?.key===m.key)cupRequest40('cupStatus')},120)
   }
- }else if(m&&net.cup){
+ }else if(m&&!net.cup&&m.countdownAt&&m.starts<=data.now+300){beginCup40(data)}else if(m&&net.cup){
   refreshDriver40(m);syncPeers({players:m.players,now:data.now,rtt:data.rtt});
   if(wallet40.gems-before===5){earned40+=5;toast40('+5 gemas · Eliminação');sound(3,.48)}
  }else if(oldCup?.stage!=='done'&&data.cup?.stage==='done'&&data.cup.won)sound(3,.8)
@@ -8764,7 +8843,7 @@ function received40(data,action){
 function pollCup40(){
  clearTimeout(tour40.timer);
  if(!online40()||!tour40.match&&!viewing40()&&!registered40())return;
- const interval=net.cup?max(45,interval41()-(performance.now()-tour40.initial)):tour40.match?650:registered40()?1100:2400;
+ const interval=net.cup?max(65,interval41()-(performance.now()-tour40.initial)):tour40.match?(tour40.match.countdownAt?120:300):registered40()?1100:2400;
  tour40.timer=setTimeout(()=>cupRequest40(net.cup?'cupSync':'cupStatus'),tour40.errors?min(1800,320*tour40.errors):interval)
 }
 async function cupRequest40(action,payload={}){
@@ -8816,13 +8895,15 @@ async function cupRequest40(action,payload={}){
  }
 }
 function bind40(){
-
+ const localInput41=ts=>{const d=new Date(ts);return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16)};
+ const openField=$('openAt41'),closeField=$('closeAt41'),startField=$('startAt41');
+ if(openField&&!openField.value){const now=Date.now();openField.value=localInput41(now+60000);closeField.value=localInput41(now+1800000);startField.value=localInput41(now+1800000)}
  $('cupBtn40').onclick=()=>showHub40(true);
  $('hubClose40').onclick=()=>$('hub40').close();
  $('hub40').addEventListener('close',()=>{clearControls();dirty=true;if(!tour40.match)pollCup40()});
  $('newCup40').onsubmit=e=>{
   e.preventDefault();
-  if(staff40())cupRequest40('cupCreate',{title:$('cupName40').value.trim(),size:Number($('size41').value),prize:Number($('prize40').value)})
+  if(staff40()){const custom=$('prizeRules41').value.split('\n').map(x=>x.trim()).filter(Boolean).map(x=>{const [range,gems,title,skins]=x.split(',');const [from,to]=String(range||'').split('-').map(Number);return {from,to:to||from,gems:Number(gems)||0,title:String(title||'').trim(),skins:String(skins||'').split('|').map(Number).filter(Number.isInteger)}});cupRequest40('cupCreate',{title:$('cupName40').value.trim(),size:Number($('size41').value),groups:Number($('groups41').value),cap:Number($('cap41').value),matchesPerGroup:Number($('matches41').value),qualify:Number($('qualify41').value),prize:Number($('prize40').value),openAt:new Date($('openAt41').value).getTime(),closeAt:new Date($('closeAt41').value).getTime(),startAt:new Date($('startAt41').value).getTime(),botFill:$('botFill41').checked,phases:[{groups:Number($('groups41').value),cap:Number($('cap41').value),matchesPerGroup:Number($('matches41').value),qualify:Number($('qualify41').value)},...$('phases41').value.split('\n').map(x=>x.trim()).filter(Boolean).map(x=>{const [groups,cap,matchesPerGroup,qualify]=x.split(',').map(Number);return {groups,cap,matchesPerGroup,qualify}})],payouts:custom.length?custom:[{from:1,to:1,gems:Number($('champGems40').value)||0,title:$('champTitle40').value.trim(),skins:$('champSkins40').value.split(',').map(x=>Number(x.trim())).filter(Number.isInteger)},{from:2,to:2,gems:Number($('secondGems40').value)||0},{from:3,to:4,gems:Number($('top4Gems40').value)||0},{from:5,to:8,gems:Number($('top8Gems40').value)||0}]})}
  };
 
  renderWallet40()
@@ -8918,7 +8999,7 @@ function disconnect41(){
 }
 function interval41(){
  if(link41&&link41.peers.size&&[...link41.peers.values()].every(p=>performance.now()-p.at<300&&p.at>0))return 285;
- return net.cup&&!net.peers.some(p=>!p.bot&&p.id!==profile.id)?200:74
+ return net.cup&&!net.peers.some(p=>!p.bot&&p.id!==profile.id)?200:90
 }
 function unpack41(f,who){
  if(!Array.isArray(f)||f.length!==8||!Array.isArray(f[0])||f[0].length!==24||!f[0].every(Number.isFinite))return null;
