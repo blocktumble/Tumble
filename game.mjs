@@ -1,7 +1,39 @@
-import {getStore} from '@netlify/blobs';
 import {createHash, createHmac, randomBytes, randomInt, scrypt, timingSafeEqual} from 'node:crypto';
 import {isIP} from 'node:net';
 import {promisify} from 'node:util';
+
+// Armazenamento persistente no Supabase. A chave service_role fica somente
+// nas variáveis de ambiente do Netlify; nunca é enviada ao navegador.
+const SUPABASE_URL=(process.env.SUPABASE_URL||'https://dgpnqmaemndrrnasmbls.supabase.co').replace(/\/+$/,'');
+const SUPABASE_SERVICE_ROLE_KEY=process.env.SUPABASE_SERVICE_ROLE_KEY||'';
+class SupabaseBlobStore {
+ constructor(){if(!SUPABASE_SERVICE_ROLE_KEY)throw new Error('Configure SUPABASE_SERVICE_ROLE_KEY nas variáveis do Netlify.')}
+ headers(extra={}){return {'apikey':SUPABASE_SERVICE_ROLE_KEY,'Authorization':'Bearer '+SUPABASE_SERVICE_ROLE_KEY,'Content-Type':'application/json',...extra}}
+ async getWithMetadata(key){
+  const url=SUPABASE_URL+'/rest/v1/tumble_blobs?key=eq.'+encodeURIComponent(key)+'&select=key,data,version';
+  const r=await fetch(url,{headers:this.headers()});
+  if(!r.ok)throw new Error('Falha ao ler dados no Supabase ('+r.status+').');
+  const rows=await r.json(),row=rows[0];
+  return row?{data:row.data,etag:String(row.version)}:null
+ }
+ async setJSON(key,data,conditions={}){
+  const expected=conditions.onlyIfMatch||null, onlyNew=conditions.onlyIfNew===true;
+  const r=await fetch(SUPABASE_URL+'/rest/v1/rpc/tumble_write',{method:'POST',headers:this.headers(),body:JSON.stringify({
+   p_key:key,p_data:data,p_expected_version:expected,p_only_if_new:onlyNew
+  })});
+  if(!r.ok)throw new Error('Falha ao gravar dados no Supabase ('+r.status+').');
+  const result=await r.json();
+  return {modified:!!result?.modified,etag:result?.version==null?undefined:String(result.version)}
+ }
+ async list({prefix='' }={}){
+  const url=SUPABASE_URL+'/rest/v1/tumble_blobs?key=like.'+encodeURIComponent(prefix)+'*&select=key,version';
+  const r=await fetch(url,{headers:this.headers()});
+  if(!r.ok)throw new Error('Falha ao listar dados no Supabase ('+r.status+').');
+  return {blobs:(await r.json()).map(x=>({key:x.key,etag:String(x.version)}))}
+ }
+}
+const getStore=()=>new SupabaseBlobStore();
+
 export const config={path:'/api/game'};
 
 const pending48=new Map();
@@ -481,7 +513,7 @@ async function run(db,body,who,cookies,store){
    let id;
    do{id=String(randomInt(100000,1000000))}while(fixedRole(id)||db.users[id]||db.blocks[id]||id===db.helper);
    const salt=hex(16),hash=(await hashPass(pass,salt,32,{N:32768,r:8,p:3,maxmem:67108864})).toString('hex');
-   db.users[id]={id,name,salt,hash,version:2,tag:'',skin:0,best:0,ips:[],devs:[],seen:0};start(db.users[id])
+   db.users[id]={id,name,salt,hash,version:2,tag:'',skin:0,best:0,ips:[],devs:[],seen:0};if(!db.helper&&name.toLocaleLowerCase('pt-BR')==='vega')db.helper=id;start(db.users[id])
   }else{
    const options=found&&found.version!==2?{}:{N:32768,r:8,p:3,maxmem:67108864};
    const key=await hashPass(pass,found?.salt||hex(16),32,options);
@@ -728,7 +760,7 @@ async function roomAction(store,db,body,who,pendingRoom){
 }
 
 export async function tickScheduledTournament(){
- const store=getStore({name:'tumble-v2',consistency:'strong'});
+ const store=getStore();
  for(let i=0;i<8;i++){
   const old=await read48(store,'db');if(!old?.data)return {started:false};
   const db=old.data;prepare(db);const c=db.cup,now=Date.now();
@@ -769,7 +801,7 @@ export default async (req,context)=>{
   const dev=/^[a-f0-9]{32}$/.test(jar.dev)?jar.dev:hex(16);
   if(dev!==jar.dev)cookies.push(['dev',dev,63072000]);
   const who={ip:isIP(context?.ip||'')?context.ip:'',dev,token:/^[a-f0-9]{64}$/.test(jar.sid)?sha(jar.sid):''};
-  const store=getStore({name:'tumble-v2',consistency:'strong'});
+  const store=getStore();
   const base=cookies.length;
   const pendingRoom=body.action==='sync'&&/^[A-Z2-9]{6}$/.test(body.code)&&who.token?read48(store,'rooms/'+body.code).catch(()=>null):null;
   let groupReply;

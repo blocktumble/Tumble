@@ -7008,7 +7008,7 @@ function centerHit48(a){
   Math.abs(ty-y)<=.71&&r<=1.145&&r>.04&&dx*fx+dz*fz>=r*.94&&Math.abs(dx*fz-dz*fx)<=.315
 }
 function charge48(p){
- if(!p.active||p.peer||p.dashUsed48||p.rag||p.belly||p.dive<.075||simTime-p.dashAt48>.46)return;
+ if(!p.active||p.peer||p.punch<=0||p.dashUsed48||p.rag||p.belly||p.dive<.075||simTime-p.dashAt48>.46)return;
  const speed=Math.hypot(p.vx,p.vz);
  if(speed<6.25)return;
  const dir=Math.atan2(p.vx,p.vz);
