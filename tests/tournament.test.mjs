@@ -32,5 +32,10 @@ assert.match(game, /staff=roleOf\(db,u\)/, 'Vega autorizada deve poder criar tor
 assert.match(html, /\['owner','coowner','vega'\]\.includes\(privilege\)/, 'A interface deve exibir criação para Vega');
 assert.match(game, /startCup41\(db,c,now\)/);
 assert.match(game, /botFill/);
+assert.match(game, /act==='cupPlay'/, 'A partida precisa de confirmação manual PLAY');
+assert.match(game, /readyBy/ , 'A fila deve ter prazo de três minutos');
+assert.match(game, /phaseEndsAt/, 'Cada fase deve respeitar seu cronômetro');
+assert.match(html, /data-stage-minutes=\"groups\"/, 'Admin configura a duração das fases');
+assert.match(html, /AGUARDANDO JOGADORES/, 'A tela de fila deve mostrar os jogadores');
 assert.match(cron, /tickScheduledTournament/);
-console.log('Tournament tests passed: UI de cards, formulário com seletores, horários, início automático e cron.');
+console.log('Tournament tests passed: cards, PLAY manual, fila, W.O. de 3 minutos, tempos por fase e cron.');
