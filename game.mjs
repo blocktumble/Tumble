@@ -409,9 +409,9 @@ function cupView(c,actor,body,packets={},requestedKey=''){
  return {cup,match}
 }
 async function tournament(db,u,body,now,store){
- const actor=String(u.id),staff=fixedRole(actor),act=body.action;
+ const actor=String(u.id),staff=roleOf(db,u),act=body.action;
  let c=db.cup,frames={},key='',played;
- if(['cupCreate','cupStart','cupCancel'].includes(act)&&!staff)fail(403,'Apenas OWNER e CO-OWNER podem organizar torneios.');
+ if(['cupCreate','cupStart','cupCancel'].includes(act)&&!staff)fail(403,'Apenas OWNER, CO-OWNER ou a conta Vega autorizada podem organizar torneios.');
  if(c?.v!==41)c=null;
  advance(db,c,now);
  if(c&&c.stage==='lobby'&&c.startAt&&now>=c.startAt)startCup41(db,c,now);

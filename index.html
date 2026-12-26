@@ -8544,7 +8544,7 @@ const gloves40={
  fire:{name:'Fogo',cost:700,btn:'buyFire40',colors:[0xa12218,0xffed65,0xe2410e,0xff881c,0xfe5908,0xfffa90],trail:['#ffffbe','#ffbb22','#ff4812'],bits:['#ff5212','#ffef56','#ff8725']}
 };
 const online40=()=>!!profile.id&&!soloMode&&!localBuild40();
-const staff40=()=>!!fixedRole(profile.id)&&privilege===fixedRole(profile.id);
+const staff40=()=>['owner','coowner','vega'].includes(privilege);
 const num40=n=>n.toLocaleString('pt-BR');
 const token40=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join('');
 function wear40(p,key){
