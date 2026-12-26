@@ -8727,7 +8727,10 @@ function node40(name,cls,text){
 }
 let group41,tab41='rank',side41=0,round41=-1,cupId41='',cupOpen41=false;
 const rounds41=['r1','r2','oitavas','quartas','semi','sideFinal','final'];
-function countdown40(at){const ms=Math.max(0,Number(at||0)-Date.now()),sec=Math.floor(ms/1000),d=Math.floor(sec/86400),h=Math.floor(sec%86400/3600),m=Math.floor(sec%3600/60),s=sec%60;return d?d+'d '+h+'h':h?String(h).padStart(2,'0')+':'+String(m).padStart(2,'0')+':'+String(s).padStart(2,'0'):String(m).padStart(2,'0')+':'+String(s).padStart(2,'0')}
+function countdown40(at){const ms=Math.max(0,Number(at||0)-Date.now()),sec=Math.ceil(ms/1000),d=Math.floor(sec/86400),h=Math.floor(sec%86400/3600),m=Math.floor(sec%3600/60),s=sec%60;return d?d+'d '+h+'h':h?String(h).padStart(2,'0')+':'+String(m).padStart(2,'0')+':'+String(s).padStart(2,'0'):String(m).padStart(2,'0')+':'+String(s).padStart(2,'0')}
+function bindCountdown40(node,at,prefix='',suffix=''){node.dataset.countdownAt=String(Number(at)||0);node.dataset.countdownPrefix=prefix;node.dataset.countdownSuffix=suffix;node.textContent=prefix+countdown40(at)+suffix;return node}
+function tickCupClocks40(){document.querySelectorAll('[data-countdown-at]').forEach(node=>{node.textContent=(node.dataset.countdownPrefix||'')+countdown40(Number(node.dataset.countdownAt))+(node.dataset.countdownSuffix||'')})}
+if(!window.cupClock40)window.cupClock40=setInterval(tickCupClocks40,200);
 function drawCup40(){
  if(!viewing40())return;
  const box=$('cupContent40'),form=$('newCup40'),c=tour40.info;
@@ -8741,7 +8744,7 @@ function drawCup40(){
  const createBtn=$('showCreateCup40');createBtn.hidden=!online40()||!staff40()||!!c&&c.stage!=='done';form.hidden=!tour40.creating;
  if(!online40()){add(box,'p','info41','Entre na sua conta no site para disputar e acompanhar os torneios.');return}
  const recent=[];if(c)recent.push({active:true,...c});for(const h of (tour40.history||[]).filter(h=>h.id!==c?.id).slice(0,2))recent.push({history:true,...h});
- if(recent.length&&!cupOpen41){const cards=add(box,'div','cupCards41');for(const item of recent){const card=add(cards,'div','cupCard41'),status=add(card,'div','cupStatus41',item.history?'FINALIZADO':item.stage==='lobby'?'COMEÇA EM '+countdown40(item.startAt):item.stage==='done'?'FINALIZADO':'AO VIVO · '+phase40[item.stage]);const body=add(card,'div','cupCardBody41');add(body,'h3','',item.title||'Torneio');const img=add(body,'img','','');img.src='/boxer.png';img.alt='Torneio Block Tumble';add(body,'div','cupPrize41','💎 '+(item.rewardLabel||num40(item.prize||0)+' gemas'));if(item.history)add(body,'small','', 'Campeão: '+(item.champion||'A definir'));else{add(body,'small','',item.size+'v'+item.size+' · '+(item.stage==='groups'?'Fase 1 · Rodada '+item.num:phase40[item.stage]));button(card,'ABRIR',()=>{cupOpen41=true;drawCup40()},'gold41')}}}
+ if(recent.length&&!cupOpen41){const cards=add(box,'div','cupCards41');for(const item of recent){const card=add(cards,'div','cupCard41'),status=add(card,'div','cupStatus41',item.history?'FINALIZADO':item.stage==='lobby'?'':item.stage==='done'?'FINALIZADO':'AO VIVO · '+phase40[item.stage]);if(!item.history&&item.stage==='lobby')bindCountdown40(status,item.startAt,'COMEÇA EM ');const body=add(card,'div','cupCardBody41');add(body,'h3','',item.title||'Torneio');const img=add(body,'img','','');img.src='/boxer.png';img.alt='Torneio Block Tumble';add(body,'div','cupPrize41','💎 '+(item.rewardLabel||num40(item.prize||0)+' gemas'));if(item.history)add(body,'small','', 'Campeão: '+(item.champion||'A definir'));else{add(body,'small','',item.size+'v'+item.size+' · '+(item.stage==='groups'?'Fase 1 · Rodada '+item.num:phase40[item.stage]));button(card,'ABRIR',()=>{cupOpen41=true;drawCup40()},'gold41')}}}
  if(c&&!cupOpen41){if(staff40())add(box,'p','info41','Use CRIAR TORNEIO para publicar outro campeonato.');return}
  if(!c){
   if(tour40.history?.length){
@@ -8761,8 +8764,8 @@ function drawCup40(){
  const lobby=c.stage==='lobby',done=c.stage==='done',teams=c.size>1,joined=!!c.enrolled,hasTeam=c.mine>=0;
  const label=n=>c.names[n]||'A definir';
  const bar=add(box,'div','cupPoster40'),meta=add(bar,'div','');
- add(meta,'div','posterMeta40',(lobby?'COMEÇA EM '+countdown40(c.startAt):done?'FINALIZADO':'AO VIVO · '+phase40[c.stage])+'  ·  '+c.size+'v'+c.size);
- if(!lobby&&!done&&c.phaseEndsAt)add(meta,'div','posterMeta40','TEMPO DA FASE: '+countdown40(c.phaseEndsAt));
+ if(lobby)bindCountdown40(add(meta,'div','posterMeta40'),c.startAt,'COMEÇA EM ');else add(meta,'div','posterMeta40',(done?'FINALIZADO':'AO VIVO · '+phase40[c.stage])+'  ·  '+c.size+'v'+c.size);
+ if(!lobby&&!done&&c.phaseEndsAt)bindCountdown40(add(meta,'div','posterMeta40'),c.phaseEndsAt,'TEMPO DA FASE: ');
  add(meta,'h3','',c.title);add(meta,'div','posterPrize40',c.rewardLabel||num40(c.prize)+' gemas'+(teams?' por pessoa':''));
  const boxer=add(bar,'img','','');boxer.src='/boxer.png';boxer.alt='Lutador de boxe do torneio';
  if(c.openAt)add(meta,'div','posterMeta40','Inscrições: '+new Date(c.openAt).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})+' – '+new Date(c.closeAt).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}));if(c.startAt)add(meta,'div','posterMeta40','Início programado: '+new Date(c.startAt).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}));
@@ -8813,7 +8816,7 @@ function drawCup40(){
   const activeIndex=done?phaseKeys.length:Math.max(0,phaseKeys.indexOf(c.stage));
   add(phasePanel,'h2','','ANDAMENTO DO TORNEIO');
   add(phasePanel,'div','cupCurrentPhase50',done?'TORNEIO FINALIZADO':phaseNames[activeIndex]||'TORNEIO AO VIVO');
-  if(!done&&c.phaseEndsAt)add(phasePanel,'p','', 'Tempo restante da fase: '+countdown40(c.phaseEndsAt));
+  if(!done&&c.phaseEndsAt)bindCountdown40(add(phasePanel,'p',''),c.phaseEndsAt,'Tempo restante da fase: ');
   const phaseList=add(phasePanel,'div','cupPhaseList50');
   phaseKeys.forEach((key,i)=>{
    const item=add(phaseList,'div','cupPhaseItem50'+(i===activeIndex?' current50':i<activeIndex?' complete50':''),phaseNames[i]);
@@ -8824,7 +8827,7 @@ function drawCup40(){
   if(c.enrolled&&!tour40.match)button(line,'Desistir',()=>cupRequest40('cupLeave'),'danger41');
   if(c.left)add(line,'small','',c.left+' em jogo')
  }
- if(tour40.match&&!tour40.match.starts){const q=add(box,'div','cupQueue41');add(q,'h3','','AGUARDANDO JOGADORES');const ready=tour40.match.ready||{};for(const p of tour40.match.players||[]){const row=add(q,'div','cupQueuePlayer41');add(row,'span','',p.name+(p.id===profile.id?' · Você':''));add(row,'b',ready[p.id]?'ready41':'',ready[p.id]?'✓ PRONTO':'AGUARDANDO')}const remain=Math.max(0,Math.ceil(((tour40.match.readyBy||Date.now())-Date.now())/1000));add(q,'p','info41','Prazo para apertar PLAY: '+Math.floor(remain/60)+':'+String(remain%60).padStart(2,'0')+' · 3 minutos.');if(!tour40.match.myReady)button(q,'PLAY',()=>cupRequest40('cupPlay'),'gold41');else add(q,'b','ready41','Você confirmou! Aguardando os outros jogadores.');}
+ if(tour40.match&&!tour40.match.starts){const q=add(box,'div','cupQueue41');add(q,'h3','','AGUARDANDO JOGADORES');const ready=tour40.match.ready||{};for(const p of tour40.match.players||[]){const row=add(q,'div','cupQueuePlayer41');add(row,'span','',p.name+(p.id===profile.id?' · Você':''));add(row,'b',ready[p.id]?'ready41':'',ready[p.id]?'✓ PRONTO':'AGUARDANDO')}bindCountdown40(add(q,'p','info41'),tour40.match.readyBy||Date.now(),'Prazo para apertar PLAY: ',' · 3 minutos.');if(!tour40.match.myReady)button(q,'PLAY',()=>cupRequest40('cupPlay'),'gold41');else add(q,'b','ready41','Você confirmou! Aguardando os outros jogadores.');}
  const tabs=add(box,'div','tabs41');
  for(const [t,name] of [['rank','Grupos'],['tree','Chave'],['mine','Minhas partidas']]){
   if(t==='mine'&&!joined)continue;
@@ -8992,7 +8995,7 @@ async function cupRequest40(action,payload={}){
   received40(data,action)
  }catch(e){
   if(version!==tour40.version)return;
-  if(!tour40.errors)tour40.since48=performance.now();tour40.errors++;if(viewing40())notice40((action==='cupCreate'?'Não foi possível publicar: ':action==='cupStart'?'Não foi possível iniciar: ':'')+e.message);
+  if(!tour40.errors)tour40.since48=performance.now();tour40.errors++;if(viewing40()&&!(e.status===503||e.status===409&&action==='cupStart'))notice40((action==='cupCreate'?'Não foi possível publicar: ':action==='cupStart'?'Não foi possível iniciar: ':'')+e.message);
   if(net.cup){
    $('onlineWarn').hidden=false;
    if(performance.now()-tour40.since48>13800||e.status===401||e.status===403){resetRound40();resetCup40();toast40('Conexão perdida. Abra Torneios para voltar.')}
