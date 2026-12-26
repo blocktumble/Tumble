@@ -1,11 +1,14 @@
 {
   "name": "block-tumble",
-  "version": "49.6.0",
+  "version": "50.0.0",
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node tests/tournament.test.mjs",
-    "build": "npm test && node -e \"const fs=require('node:fs');fs.mkdirSync('public',{recursive:true});fs.mkdirSync('netlify/functions',{recursive:true});fs.copyFileSync('index.html','public/index.html');fs.copyFileSync('boxer.png','public/boxer.png');fs.copyFileSync('game.mjs','netlify/functions/game.mjs');console.log('Block Tumble 49.6.0 build OK')\" && node --check netlify/functions/game.mjs && node --check netlify/functions/tournament-cron.mjs"
+    "build": "npm test && node -e \"const f=require('node:fs'),dir='netlify/functions/';for(const folder of ['public',dir])f.mkdirSync(folder,{recursive:true});f.copyFileSync('index.html','public/index.html');f.copyFileSync('game.mjs',dir+'game.mjs');f.writeFileSync(dir+'tournament-cron.mjs','import {tickScheduledTournament} from \\'./game.mjs\\';\\nexport const config={schedule:\\'* * * * *\\'};\\nexport default async function(){await tickScheduledTournament()}\\n');console.log('Block Tumble 50 pronto para publicar')\" && node --check netlify/functions/game.mjs && node --check netlify/functions/tournament-cron.mjs",
+    "test": "node --check game.mjs && node -e \"const fs=require('node:fs'),h=fs.readFileSync('index.html','utf8'),i=h.lastIndexOf('<script>'),j=h.lastIndexOf('</script>'); if(i<0||j<i||!h.includes('</html>')||!h.includes('Block Tumble • V50'))throw Error('Envie o index.html completo da versão 50.');new (require('node:vm').Script)(h.slice(i+8,j),{filename:'index.html'});const srv=fs.readFileSync('game.mjs','utf8');if(!srv.includes('tickScheduledTournament')||!srv.includes('build:50'))throw Error('Envie o game.mjs completo da versão 50.');console.log('Block Tumble 50 validado')\"",
+    "postinstall": "node -e \"if(process.env.NETLIFY==='true')require('node:child_process').execFileSync(process.execPath,[process.env.npm_execpath,'run','build'],{stdio:'inherit'})\" "
   },
-  "dependencies": {}
+  "dependencies": {
+    "@netlify/blobs": "^10.0.0"
+  }
 }

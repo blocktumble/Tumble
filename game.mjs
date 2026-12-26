@@ -2,37 +2,68 @@ import {createHash, createHmac, randomBytes, randomInt, scrypt, timingSafeEqual}
 import {isIP} from 'node:net';
 import {promisify} from 'node:util';
 
-// Armazenamento persistente no Supabase. A chave service_role fica somente
-// nas variáveis de ambiente do Netlify; nunca é enviada ao navegador.
-const SUPABASE_URL=(process.env.SUPABASE_URL||'https://dgpnqmaemndrrnasmbls.supabase.co').replace(/\/+$/,'');
-const SUPABASE_SERVICE_ROLE_KEY=process.env.SUPABASE_SERVICE_ROLE_KEY||'';
-class SupabaseBlobStore {
- constructor(){if(!SUPABASE_SERVICE_ROLE_KEY)throw new Error('Configure SUPABASE_SERVICE_ROLE_KEY nas variáveis do Netlify.')}
- headers(extra={}){return {'apikey':SUPABASE_SERVICE_ROLE_KEY,'Authorization':'Bearer '+SUPABASE_SERVICE_ROLE_KEY,'Content-Type':'application/json',...extra}}
+// Somente no servidor. Uma falha de autenticação nunca redireciona para outro banco.
+import {getStore as netlifyStore} from '@netlify/blobs';
+const env=key=>String(process.env[key]||'').trim();
+const SUPABASE_URL=(env('SUPABASE_URL')||'https://dgpnqmaemndrrnasmbls.supabase.co').replace(/\/+$/,'');
+const SUPABASE_SERVICE_ROLE_KEY=env('SUPABASE_SERVICE_ROLE_KEY')||env('SUPABASE_SECRET_KEY');
+// A URL pública, sozinha, não autentica o projeto. A conta da V38 continua no Blobs.
+const storageMode=env('BT_STORAGE').toLowerCase()||(SUPABASE_SERVICE_ROLE_KEY?'supabase':'blobs');
+class SupabaseBlobStore{
+ constructor(){
+  if(!SUPABASE_SERVICE_ROLE_KEY)fail(503,'Falta configurar a chave do Supabase no Netlify.','db_key');
+  if(!/^https:\/\/[a-z0-9.-]+(:\d+)?$/i.test(SUPABASE_URL))fail(503,'Confira a URL do Supabase no Netlify.','db_url');
+ }
+ async request(path,body){
+  const key=SUPABASE_SERVICE_ROLE_KEY;
+  const headers={apikey:key,Accept:'application/json'};
+  if(!key.startsWith('sb_secret_'))headers.Authorization='Bearer '+key;
+  if(body)headers['Content-Type']='application/json';
+  let r;
+  try{
+   r=await fetch(SUPABASE_URL+'/rest/v1/'+path,{method:body?'POST':'GET',headers,redirect:'error',cache:'no-store',
+    signal:AbortSignal.timeout(6600),body:body?JSON.stringify(body):undefined})
+  }catch{fail(503,'Sem resposta do Supabase. Confira o projeto e tente novamente.','db_offline')}
+  if(!r.ok){
+   const info=await r.json().catch(()=>({}));
+   console.error('[Block Tumble] Supabase',r.status,String(info?.code||'').slice(0,28));
+   if(r.status===401||r.status===403)fail(503,'Acesso ao banco recusado. Confira a chave de servidor e as permissões do Supabase.','db_access');
+   if(r.status===404||['PGRST202','PGRST205','42P01','42883'].includes(info?.code))fail(503,'Banco incompleto. Execute supabase-setup.sql no projeto do jogo.','db_schema');
+   if(r.status===429)fail(503,'Banco ocupado. Aguarde alguns segundos para tentar de novo.','db_busy');
+   fail(503,'O banco do jogo não respondeu corretamente ('+r.status+').','db_request')
+  }
+  try{return await r.json()}catch{fail(503,'Resposta inválida do Supabase. Confira a URL do projeto.','db_format')}
+ }
  async getWithMetadata(key){
-  const url=SUPABASE_URL+'/rest/v1/tumble_blobs?key=eq.'+encodeURIComponent(key)+'&select=key,data,version';
-  const r=await fetch(url,{headers:this.headers()});
-  if(!r.ok)throw new Error('Falha ao ler dados no Supabase ('+r.status+').');
-  const rows=await r.json(),row=rows[0];
+  const rows=await this.request('tumble_blobs?key=eq.'+encodeURIComponent(key)+'&select=data,version&limit=1');
+  if(!Array.isArray(rows))fail(503,'Não foi possível ler os dados do jogo.','db_read');
+  const row=rows[0];
+  if(row&&(!row.version||!row.data||typeof row.data!=='object'))fail(503,'O registro do jogo está incompleto.','db_record');
   return row?{data:row.data,etag:String(row.version)}:null
  }
  async setJSON(key,data,conditions={}){
-  const expected=conditions.onlyIfMatch||null, onlyNew=conditions.onlyIfNew===true;
-  const r=await fetch(SUPABASE_URL+'/rest/v1/rpc/tumble_write',{method:'POST',headers:this.headers(),body:JSON.stringify({
-   p_key:key,p_data:data,p_expected_version:expected,p_only_if_new:onlyNew
-  })});
-  if(!r.ok)throw new Error('Falha ao gravar dados no Supabase ('+r.status+').');
-  const result=await r.json();
-  return {modified:!!result?.modified,etag:result?.version==null?undefined:String(result.version)}
- }
- async list({prefix='' }={}){
-  const url=SUPABASE_URL+'/rest/v1/tumble_blobs?key=like.'+encodeURIComponent(prefix)+'*&select=key,version';
-  const r=await fetch(url,{headers:this.headers()});
-  if(!r.ok)throw new Error('Falha ao listar dados no Supabase ('+r.status+').');
-  return {blobs:(await r.json()).map(x=>({key:x.key,etag:String(x.version)}))}
+  const result=await this.request('rpc/tumble_write',{p_key:key,p_data:data,p_expected_version:conditions.onlyIfMatch==null?null:Number(conditions.onlyIfMatch),p_only_if_new:conditions.onlyIfNew===true});
+  if(typeof result?.modified!=='boolean')fail(503,'Confira a função tumble_write no Supabase.','db_write');
+  return {modified:result.modified,etag:result.version==null?undefined:String(result.version)}
  }
 }
-const getStore=()=>new SupabaseBlobStore();
+function getStore(){
+ if(storageMode==='supabase')return new SupabaseBlobStore();
+ if(storageMode!=='blobs')fail(503,'Confira BT_STORAGE no Netlify.','db_config');
+ try{
+  const db=netlifyStore({name:'tumble-v2',consistency:'strong'});
+  // Separar erros de infraestrutura de credenciais inválidas do jogador.
+  const invoke=async (method,args)=>{
+   try{return await db[method](...args)}
+   catch(e){
+    console.error('[Block Tumble] Netlify Blobs',method,e?.status||e?.name);
+    fail(503,'Não foi possível acessar o Netlify Blobs. Confira o armazenamento deste site.','db_blobs')
+   }
+  };
+  return {getWithMetadata:(...a)=>invoke('getWithMetadata',a),setJSON:(...a)=>invoke('setJSON',a),list:(...a)=>invoke('list',a)}
+ }
+ catch{fail(503,'O armazenamento do site está indisponível. Confira o deploy no Netlify.','db_blobs')}
+}
 
 export const config={path:'/api/game'};
 
@@ -62,8 +93,15 @@ const hex=n=>randomBytes(n).toString('hex');
 const sha=s=>createHash('sha256').update(s).digest('hex');
 const fail=(status,message,code='')=>{throw Object.assign(new Error(message),{status,code,expose:true})};
 const fixedRole=id=>String(id)===OWNER_ID?'owner':String(id)===COOWNER_ID?'coowner':'';
-const roleOf=(db,x)=>fixedRole(x.id)||(String(db.helper)===String(x.id)?'vega':'');
-const view=x=>({id:String(x.id),name:x.name,tag:fixedRole(x.id)?'rgb':(x.tagOverride??(x.tag==='rgb'?'':x.tag||'')),wins:x.wins||0,tone:x.tone||0,skin:x.skin||0,best:x.best||0,glove:inventory(x).glove,badge:fixedRole(x.id)==="coowner"?"CO-OWNER":fixedRole(x.id)?"OWNER":""});
+const staffName50=x=>String(x?.name||'').normalize('NFC').trim().toLowerCase();
+const admins50=new Set(['karting','vega']);
+const namedRole50=(db,x)=>{
+ const name=staffName50(x);
+ if(!admins50.has(name)||x.review50===true||x.adminOff50===true)return '';
+ return name
+};
+const roleOf=(db,x)=>fixedRole(x.id)||namedRole50(db,x);
+const view=x=>({id:String(x.id),name:x.name,tag:fixedRole(x.id)?'rgb':(x.tagOverride??(x.tag==='rgb'?'':x.tag||'')),wins:x.wins||0,tone:Number.isInteger(x.tone)&&x.tone>=0&&x.tone<=6?x.tone:0,skin:x.skin||0,best:x.best||0,glove:inventory(x).glove,badge:fixedRole(x.id)==="coowner"?"CO-OWNER":fixedRole(x.id)?"OWNER":""});
 const initial=()=>({users:{},sessions:{},bans:{ips:[],devs:[]},tries:{},helper:''});
 const members=db=>Object.values(db.users);
 const normalize=s=>String(s??'').normalize('NFC').trim().replace(/ +/g,' ');
@@ -76,6 +114,7 @@ const live=(ban,now)=>!!ban&&(!ban.until||ban.until>now);
 const ident=(db,type,v)=>v?createHmac('sha256',db.indexSecret).update(type+'|'+v).digest('hex'):'';
 function prepare(db){
  db.users??={};db.sessions??={};db.tries??={};db.bans??={};db.blocks??={};db.expiry??={};
+ db.bans.ips??=[];db.bans.devs??=[];
  if(db.indexSecret)return;
  db.indexSecret=hex(32);
  // Converte os dados da versão anterior no próprio armazenamento.
@@ -105,7 +144,7 @@ const sessionUser=(db,who)=>who.token&&(db.expiry[who.token]||Infinity)>Date.now
 // Economia. O cliente nunca escolhe o valor de uma eliminação.
 const prices={normal:0,water:400,fire:700};
 const skinPrices=[0,100,120,150,180,200,250,300,450];
-const football48=[9,10,11],footPrice48=900;
+const football48=[9,10,11],unitFootball50=300;
 const itemPrices48={water:400,fire:700};
 const gemCount=u=>Number.isSafeInteger(u.gems)&&u.gems>=0?u.gems:0;
 function inventory(u){
@@ -223,7 +262,7 @@ const letters='ABCDEFGH';
 const rounds41=['r1','r2','oitavas','quartas','semi','sideFinal','final'];
 const pickMatch=(c,id)=>c?.matches?.find(m=>m.win==null&&m.ids.includes(id)&&!m.seats[id].out);
 function registered(c,id){
- if(!c||c.v!==41||c.stage==='done'||!c.ids.includes(id)||c.withdrawn[id])return false;
+ if(!c||c.v!==41||c.stage==='done'||!c.ids?.includes(id)||c.withdrawn?.[id])return false;
  if(c.stage==='lobby'||c.stage==='groups')return true;
  return c.matches.some(m=>(m.a===c.slot[id]||m.b===c.slot[id])&&(m.win==null||m.win===c.slot[id]))
 }
@@ -264,11 +303,12 @@ function newMatch41(c,a,b,now){
  return m
 }
 function shuffle41(t){
- for(let i=t.length-1;i;i--){const j=randomInt(i+1);[t[i],t[j]]=[t[j],t[i]]}
+ for(let i=t.length-1;i>0;i--){const j=randomInt(i+1);[t[i],t[j]]=[t[j],t[i]]}
  return t
 }
 function stage41(c,stage,num,active,now){
- c.stage=stage;c.num=num;c.active=active;c.starts=now;c.phaseEndsAt=now+Math.max(1,Math.min(240,Number(c.stageMinutes?.[stage]||c.stageMinutes?.default||30)))*60000;c.matches=[];
+ const prevStage=c.stage,prevEnd=c.phaseEndsAt;
+ c.stage=stage;c.num=num;c.active=active;c.starts=now;c.phaseEndsAt=prevStage===stage&&prevEnd>now?prevEnd:now+Math.max(1,Math.min(240,Number(c.stageMinutes?.[stage]||c.stageMinutes?.default||30)))*60000;c.matches=[];
  const add=(a,b)=>c.matches.push(newMatch41(c,a,b,now));
  if(stage==='groups'){
   // Emparelhamento circular: sete oponentes diferentes em cada grupo.
@@ -294,7 +334,7 @@ function finish41(db,c,now){
   for(const p of pairs)for(const t of [p.a,p.b])if(c.teams[t].ids.some(human)){
    (c.log[t]??=[]).push({vs:p.a===t?p.b:p.a,win:p.win===t})
   }
-  if(c.num<7&&now<(c.phaseEndsAt||Infinity)){stage41(c,'groups',c.num+1,c.active,now);return}
+  if(c.num<7){stage41(c,'groups',c.num+1,c.active,now);return}
   c.qualified=Array.from({length:c.groups},(_,g)=>table41(c,g).slice(0,16)).flat();
   const seeds=[];
   // Dois lados de 64. Campeão de um grupo x 16º do grupo vizinho.
@@ -309,8 +349,8 @@ function finish41(db,c,now){
  for(const id of c.teams[c.champ].ids){
   const u=db.users[id];
   if(!u||!human(id)||c.withdrawn[id]||live(db.blocks[id],now))continue;
-  if(c.prizeType==='skin'){u.skins=[...new Set([...(Array.isArray(u.skins)?u.skins:[0]),c.prizeItem])];c.paid[id]=c.rewardLabel}
-  else if(c.prizeType==='bundle'){u.skins=[...new Set([...(Array.isArray(u.skins)?u.skins:[0]),...football48])];c.paid[id]=c.rewardLabel}
+  if(c.prizeType==='skin'){u.skins=[...new Set([...(Array.isArray(u.skins)?u.skins:[0]),c.prizeItem])];credit(u,0);c.paid[id]=c.rewardLabel}
+  else if(c.prizeType==='bundle'){u.skins=[...new Set([...(Array.isArray(u.skins)?u.skins:[0]),...football48])];credit(u,0);c.paid[id]=c.rewardLabel}
   else{const amount=Math.min(Number.MAX_SAFE_INTEGER-gemCount(u),c.prize);credit(u,amount);c.paid[id]=amount}
  }
 }
@@ -322,6 +362,7 @@ function eliminate(db,m,id,now,byHit){
  if(human(who)&&db.users[who]&&gemCount(db.users[who])<=Number.MAX_SAFE_INTEGER-5)credit(db.users[who],5)
 }
 function resolve41(db,c,m,now){
+ if(!m.starts||now<m.starts||m.win!=null)return;
  const S=m.seats;
  const liveIds=m.ids.filter(id=>!S[id].out),driver=liveIds.find(human);
  const count=t=>liveIds.filter(id=>S[id].team===t).length;
@@ -354,7 +395,7 @@ function advance(db,c,now){
  }
 }
 function ingest41(db,c,m,actor,frames,now){
- if(now<m.starts)return;
+ if(!m.starts||now<m.starts)return;
  for(const id of m.ids){
   const s=m.seats[id],snap=frames[id];
   if(s.out)continue;
@@ -405,7 +446,7 @@ function cupView(c,actor,body,packets={},requestedKey=''){
  const names={},label=n=>{if(n!=null&&n>=0)names[n]=title41(c,n)};
  const rows=order.map(n=>{
   label(n);const t=c.teams[n];
-  return {n,p:t.pts,w:t.w,l:t.l,d:t.diff,k:t.ko,members:t.ids.map(id=>c.people[id].name)}
+  return {n,p:t.pts,w:t.w,l:t.l,d:t.diff,k:t.ko,members:t.ids.map(id=>c.people[id]?.name||'Jogador')}
  });
  const pairs=c.matches.filter(x=>c.stage!=='groups'||x.a===mine||x.b===mine).map(({a,b,win,sim})=>({a,b,win,sim:!!sim}));
  const bracket=[...c.history];if(!['groups','lobby','done'].includes(c.stage))bracket.push({stage:c.stage,num:c.num,pairs});
@@ -414,7 +455,7 @@ function cupView(c,actor,body,packets={},requestedKey=''){
  for(const m of log)label(m.vs);
  label(mine);label(c.champ);
  const rank=mine>=0?table41(c,assignedGroup).indexOf(mine)+1:0;
- const cup={id:c.id,title:c.title,size:c.size,prize:c.prize,prizeType:c.prizeType||'gems',prizeItem:c.prizeItem,rewardLabel:c.rewardLabel||Number(c.prize||0).toLocaleString('pt-BR')+' gemas',stage:c.stage,num:c.num,starts:c.starts,ends:c.ends,openAt:c.openAt||0,closeAt:c.closeAt||0,startAt:c.startAt||0,botFill:c.botFill!==false,host:c.host,
+ const cup={id:c.id,assignedGroup,title:c.title,size:c.size,prize:c.prize,prizeType:c.prizeType||'gems',prizeItem:c.prizeItem,rewardLabel:c.rewardLabel||Number(c.prize||0).toLocaleString('pt-BR')+' gemas',stage:c.stage,num:c.num,starts:c.starts,ends:c.ends,openAt:c.openAt||0,closeAt:c.closeAt||0,startAt:c.startAt||0,botFill:c.botFill!==false,host:c.host,
   groups:c.groups,cap:c.cap,counts,group,rows,names,rank,mine,log,bracket,pairs:c.stage==='groups'?pairs:[],enrolled:registered(c,actor),qual:c.qualified?.includes(mine),
   left:c.matches.filter(m=>m.win==null).length,phaseEndsAt:c.phaseEndsAt||0,stageMinutes:c.stageMinutes||{},champ:c.champ,awarded:c.paid?.[actor]||0,won:c.champ===mine,
   teamCode:Object.entries(c.teamCodes||{}).find(([code,slot])=>slot===mine&&c.teamCaptain?.[slot]===actor)?.[0]||'',
@@ -424,7 +465,7 @@ function cupView(c,actor,body,packets={},requestedKey=''){
 async function tournament(db,u,body,now,store){
  const actor=String(u.id),staff=roleOf(db,u),act=body.action;
  let c=db.cup,frames={},key='',played;
- if(['cupCreate','cupStart','cupCancel'].includes(act)&&!staff)fail(403,'Apenas OWNER, CO-OWNER ou a conta Vega autorizada podem organizar torneios.');
+ if(['cupCreate','cupStart','cupCancel'].includes(act)&&!staff)fail(403,'Apenas administradores podem organizar torneios.');
  if(c?.v!==41)c=null;
  advance(db,c,now);
  if(c&&c.stage==='lobby'&&c.startAt&&now>=c.startAt)startCup41(db,c,now);
@@ -437,7 +478,7 @@ async function tournament(db,u,body,now,store){
   const stageKeys=['groups','r1','r2','oitavas','quartas','semi','sideFinal','final'];
   const stageMinutes=Object.fromEntries(stageKeys.map(k=>[k,Math.max(1,Math.min(240,Number(body.stageMinutes?.[k]||body.stageMinutes)||30))]));stageMinutes.default=30;
   if(![1,2,3,4].includes(size)||!title||(prizeType==='gems'&&!validAmount(prize,0))||(prizeType==='skin'&&(!Number.isInteger(prizeItem)||prizeItem<1||prizeItem>11))||(prizeType==='bundle'&&prizeItem!=='football-beta')||!Number.isFinite(openAt)||!Number.isFinite(closeAt)||!Number.isFinite(startAt)||closeAt<=openAt||startAt<closeAt||openAt<now-60000)fail(400,'Confira nome, formato, prêmio e horários. O início deve ser depois do fim das inscrições.');
-  const rewardLabel=prizeType==='gems'?Number(prize).toLocaleString('pt-BR')+' gemas':prizeType==='skin'?'Skin '+prizeItem:'Bundle Football Beta';
+  const rewardLabel=prizeType==='gems'?Number(prize).toLocaleString('pt-BR')+' gemas':prizeType==='skin'?['Tumble','Chiclete','Polar','Solar','Menta','Foguete','Oceano','Lutador','Ninja','Lionel Pessi','Neymiro','Cristiano Ronald'][prizeItem]:'Bundle Football Beta';
   db.cup=c={v:41,id:hex(10),title,prize,prizeType,prizeItem,rewardLabel,size,groups:8,cap:size===1?64:32,host:actor,stage:'lobby',openAt,closeAt,startAt,stageMinutes,botFill:body.botFill!==false,ids:[],people:{},withdrawn:{},slot:{},teamCodes:{},teamCaptain:{},active:[],log:{},history:[],matches:[]};
   c.teams=teams41(c)
  }else if(act!=='cupStatus'){
@@ -496,7 +537,7 @@ async function tournament(db,u,body,now,store){
   }else if(act==='cupPlay'){
    const m=pickMatch(c,actor);
    if(!m||m.win!=null)fail(409,'Você não tem uma partida aguardando.');
-   if(m.starts)fail(409,'A partida já começou.');
+   if(m.starts)return cupView(c,actor,body);
    if(now>(m.readyBy||0)){fail(409,'O prazo de 3 minutos terminou. Você perdeu por W.O.');}
    m.ready??={};m.ready[actor]=now;
    const humans=m.ids.filter(human),ready=humans.filter(id=>m.ready[id]);
@@ -504,6 +545,7 @@ async function tournament(db,u,body,now,store){
   }else if(act==='cupSync'||act==='cupForfeit'){
    const m=pickMatch(c,actor);
    if(m&&m.key===body.key){
+    if(!m.starts&&act==='cupSync')return cupView(c,actor,{action:'cupStatus'});
     key=m.key;played=m;
     if(act==='cupForfeit'){c.withdrawn[actor]=true;eliminate(db,m,actor,now,false)}
     else{
@@ -521,7 +563,7 @@ async function tournament(db,u,body,now,store){
    key=active.key;frames=await exchange(store,key,db,active.ids,actor,{},now,active.driver)
   }
  }
- const result=cupView(c,actor,body,frames,key);result.history=(db.cupHistory||[]).slice(-3).reverse();
+ const result=cupView(c,actor,body,frames,key);if(!result.delta)result.history=(db.cupHistory||[]).slice(-3).reverse();
  if(played&&played.win!=null)result.knocked=played.ids.filter(id=>played.seats[id].out);
  if(played&&played.win!=null)result.victory=played.win===c.slot[actor];
  return result
@@ -545,12 +587,12 @@ async function run(db,body,who,cookies,store){
  }
  function reply(list=false){
   const role=roleOf(db,u);
-  const value={me:view(u),role,moderation:2,build:48,wallet:inventory(u),enrolled:registered(db.cup,String(u.id))};
+  const value={me:view(u),role,moderation:2,build:50,spinDate47:u.spinDate47||'',wallet:inventory(u),enrolled:registered(db.cup,String(u.id))};
   if(list&&role){
-   value.vega=db.helper||'';
+   value.vega=members(db).find(x=>namedRole50(db,x)==='vega')?.id||'';
    value.list=members(db).map(x=>{
     const block=db.blocks[x.id],banned=live(block,now);
-    return {...view(x),gems:fixedRole(u.id)?gemCount(x):undefined,online:!banned&&now-x.seen<60000,banned,until:banned?block.until:0,
+    return {...view(x),assistant50:!!namedRole50(db,x),gems:fixedRole(u.id)?gemCount(x):undefined,online:!banned&&now-x.seen<60000,banned,until:banned?block.until:0,
       reason:banned?block.reason:'',byDevice:banned&&!!block.devs.length,byIP:banned&&!!block.ips.length}
    }).sort((a,b)=>Number(b.online)-Number(a.online)||a.name.localeCompare(b.name,'pt-BR'))
   }
@@ -573,7 +615,7 @@ async function run(db,body,who,cookies,store){
    let id;
    do{id=String(randomInt(100000,1000000))}while(fixedRole(id)||db.users[id]||db.blocks[id]||id===db.helper);
    const salt=hex(16),hash=(await hashPass(pass,salt,32,{N:32768,r:8,p:3,maxmem:67108864})).toString('hex');
-   db.users[id]={id,name,salt,hash,version:2,tag:'',skin:0,best:0,ips:[],devs:[],seen:0};if(!db.helper&&name.toLocaleLowerCase('pt-BR')==='vega')db.helper=id;start(db.users[id])
+   db.users[id]={id,name,salt,hash,version:2,tag:'',skin:0,best:0,ips:[],devs:[],seen:0};if(admins50.has(name.toLowerCase()))db.users[id].review50=true;start(db.users[id])
   }else{
    const options=found&&found.version!==2?{}:{N:32768,r:8,p:3,maxmem:67108864};
    const key=await hashPass(pass,found?.salt||hex(16),32,options);
@@ -637,7 +679,8 @@ async function run(db,body,who,cookies,store){
  if(action==='purchase'){
   const w=inventory(u),item=body.item,sku=body.sku;
   let ids=[],price=0,isGlove=false;
-  if(item==='bundle'&&sku==='football-beta'){ids=football48;price=footPrice48}
+  if(item==='bundle'&&sku==='football-beta'){ids=football48.filter(n=>!w.skins.includes(n));price=unitFootball50*ids.length}
+  else if(item==='skin'&&football48.includes(sku)){ids=[sku];price=unitFootball50}
   else if(item==='skin'&&Number.isInteger(sku)&&sku>=1&&sku<skinPrices.length){ids=[sku];price=skinPrices[sku]}
   else if(item==='glove'&&typeof sku==='string'&&Object.hasOwn(itemPrices48,sku)){
    isGlove=true;price=itemPrices48[sku]
@@ -652,7 +695,7 @@ async function run(db,body,who,cookies,store){
  }
  if(action==='tone'){
   const t=body.tone;
-  if(!Number.isInteger(t)||t<0||t>8)fail(400,'Tom de pele inválido.');
+  if(!Number.isInteger(t)||t<0||t>6)fail(400,'Tom de pele inválido.');
   u.tone=t;return reply()
  }
  if(action==='skin'){
@@ -669,13 +712,17 @@ async function run(db,body,who,cookies,store){
  if(action==='rename'){
   const n=username(body.name);
   if(members(db).some(x=>x!==u&&normalize(x.name).toLowerCase()===n.toLowerCase()))fail(409,'Esse nome já existe.');
+  if(staffName50(u)!==n.toLowerCase()){
+   if(admins50.has(n.toLowerCase())&&!fixedRole(actor))u.review50=true;
+   else delete u.review50
+  }
   u.name=n;return reply()
  }
  if(!role)fail(403,'Sem permissão.');
  if(action==='list')return reply(true);
  if(action==='grant'&&body.id===''){
   if(role!=='owner')fail(403,'Somente o OWNER pode alterar o acesso.');
-  db.helper='';return reply(true)
+  for(const item of members(db))if(staffName50(item)==='vega')item.adminOff50=true;db.helper='';return reply(true)
  }
  const id=String(body.id??''),x=/^\d{6}$/.test(id)?db.users[id]:null;
  if(!x||String(x.id)!==id)fail(404,'Conta não encontrada.');
@@ -705,8 +752,9 @@ async function run(db,body,who,cookies,store){
   if(!Number.isSafeInteger(x.wins||0)||(x.wins||0)>=Number.MAX_SAFE_INTEGER)fail(400,'Limite atingido.');
   x.wins=(x.wins||0)+1
  }else if(action==='grant'){
-  if(role!=='owner'||fixedRole(id)||live(db.blocks[id],now)||x.name.trim().toLowerCase()!=='vega')fail(403,'Sem permissão para conceder este acesso.');
-  db.helper=id
+  if(role!=='owner'||fixedRole(id)||live(db.blocks[id],now)||!admins50.has(staffName50(x)))fail(403,'Sem permissão para conceder este acesso.');
+  x.adminOff50=body.enabled===false;x.review50=false;
+  if(staffName50(x)==='vega')db.helper=x.adminOff50?'':id
  }else fail(400,'Ação inválida.');
  return reply(true)
 }
@@ -824,10 +872,19 @@ export async function tickScheduledTournament(){
  for(let i=0;i<24;i++){
   const old=await read48(store,'db');if(!old?.data)return {started:false};
   const db=old.data;prepare(db);const c=db.cup,now=Date.now();
-  if(!c||c.v!==41||c.stage!=='lobby'||!c.startAt||now<c.startAt)return {started:false};
-  if(!startCup41(db,c,now))return {started:false,reason:'no-entrants'};
+  if(!c||c.v!==41||c.stage==='done')return {started:false};
+  const starting=c.stage==='lobby';
+  if(starting){
+   if(!c.startAt||now<c.startAt)return {started:false};
+   if(!startCup41(db,c,now))return {started:false,reason:'no-entrants'}
+  }else{
+   const due=now>=c.phaseEndsAt||c.matches.some(m=>m.win==null&&now>=(m.starts?m.ends:m.readyBy));
+   if(!due)return {started:false};
+   const was=JSON.stringify(c);advance(db,c,now);
+   if(was===JSON.stringify(c))return {started:false}
+  }
   const saved=await write48(store,'db',db,{onlyIfMatch:old.etag});
-  if(saved.modified)return {started:true,cup:c.id};
+  if(saved.modified)return {started:starting,cup:c.id,stage:c.stage};
  }
  throw new Error('Could not lock tournament database for scheduled start');
 }
@@ -861,6 +918,7 @@ export default async (req,context)=>{
   const dev=/^[a-f0-9]{32}$/.test(jar.dev)?jar.dev:hex(16);
   if(dev!==jar.dev)cookies.push(['dev',dev,63072000]);
   const who={ip:isIP(context?.ip||'')?context.ip:'',dev,token:/^[a-f0-9]{64}$/.test(jar.sid)?sha(jar.sid):''};
+  if(body.action==='current'&&!who.token)return send({error:'Entre na sua conta.',code:'no_session'},401);
   const store=getStore();
   const base=cookies.length;
   const pendingRoom=body.action==='sync'&&/^[A-Z2-9]{6}$/.test(body.code)&&who.token?read48(store,'rooms/'+body.code).catch(()=>null):null;
@@ -889,7 +947,7 @@ export default async (req,context)=>{
    }else{
     const check=['cupStatus','cupSync'].includes(body.action)&&old?.data?.indexSecret;
     // Os pacotes de posição nunca são copiados para o cadastro.
-    const stamp=c=>c?.v===41?[c.id,c.stage,c.num,c.matches.filter(x=>x.key).map(m=>JSON.stringify([m.win,m.driver,m.seats])).join('+')].join('/'):'';
+    const stamp=c=>c?.v===41?[c.id,c.stage,c.num,c.matches.filter(x=>x.key).map(m=>JSON.stringify([m.win,m.driver,m.starts,m.seats])).join('+')].join('/'):'';
     const prior=check&&stamp(db.cup);
     out=await run(db,body,who,cookies,store);
     if(check&&stamp(db.cup)===prior)return send(out)
@@ -901,6 +959,7 @@ export default async (req,context)=>{
   fail(503,'Servidor ocupado. Tente novamente.')
  }catch(e){
   if(e.expose)return send({error:e.message,code:e.code},e.status,false);
-  return send({error:'O servidor não conseguiu concluir o pedido. Tente novamente.'},500,false)
+  console.error('[Block Tumble] Pedido falhou',e?.name,e?.code||e?.status||'internal',String(e?.stack||'').split('\n')[1]?.slice(0,155));
+  return send({error:'Falha interna do jogo. Tente novamente e informe o código BT50-500 ao dono.',code:'BT50-500'},500,false)
  }
 };
