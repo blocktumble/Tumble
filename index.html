@@ -140,7 +140,7 @@ p{margin:0;line-height:1.32}
 @media(max-height:550px) and (orientation:landscape){#manual .credit{margin-top:0}#manual .lesson{margin:0}}
 
 /* Cards de torneio inspirados nas referências enviadas */
-#hub40:has(#cup40Panel:not([hidden])){background:linear-gradient(145deg,#0644b6,#087ce2 48%,#092b9a);}
+#hub40[open]:has(#cup40Panel:not([hidden])){background:linear-gradient(145deg,#0644b6,#087ce2 48%,#092b9a);}
 #hub40 #cup40Panel .cupCards41{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.55em;align-items:stretch;margin:.25em 0 .9em}
 #hub40 #cup40Panel .cupCard41{position:relative;display:flex;flex-direction:column;align-items:stretch;gap:.35em;min-width:0;padding:.4em;border:2px solid #b8eaff;border-radius:.78em;background:linear-gradient(155deg,#104c9d,#123b83);box-shadow:inset 0 0 .8em #54d9ff36,0 .18em #071e66;text-align:center}
 #hub40 #cup40Panel .cupCard41:first-child{border:3px solid #c45aff}
@@ -830,7 +830,7 @@ header{z-index:4}
 #account #gift40 span{min-width:0;overflow-wrap:anywhere}
 #account #gift40 input{font-size:max(16px,1em)}
 @media(max-height:440px) and (min-width:570px){
- #hub40:has(#cup40Panel:not([hidden])){width:min(94vw,43em)}
+ #hub40[open]:has(#cup40Panel:not([hidden])){width:min(94vw,43em)}
  #hub40 #cup40Panel:has(#newCup40:not([hidden])){display:grid;grid-template-columns:1fr 1.1fr;align-items:center;gap:.7em;padding:.7em}
  #hub40 #cup40Panel:has(.bracket40) {display:block}
  #hub40 #cup40Panel #newCup40{margin:.1em auto;padding:.7em;width:100%;gap:.34em}
@@ -1030,7 +1030,7 @@ header{z-index:4}
 #hub40 #newCup40 .formActions40 button{margin:0;min-height:2.65em}
 
 /* Campeonato */
-#hub40:has(#cup40Panel:not([hidden])){width:min(94vw,42em);font-size:clamp(14px,2.43vmin,22px);max-height:94dvh}
+#hub40[open]:has(#cup40Panel:not([hidden])){width:min(94vw,42em);font-size:clamp(14px,2.43vmin,22px);max-height:94dvh}
 #hub40 #cup40Panel{padding:.8em 1.05em 1em;display:block}
 #hub40 select{background:#eefaff;color:#123566;border:0;border-radius:.73em;font:inherit;min-width:0;padding:.47em .6em}
 #hub40 h3{-webkit-text-stroke:0;margin:.2em 0;font-weight:400}
@@ -1083,7 +1083,7 @@ header{z-index:4}
  .duo41{font-size:.9em}
 }
 @media(max-height:480px) and (orientation:landscape){
- #hub40:has(#cup40Panel:not([hidden])){font-size:clamp(13px,3.4vh,16px);width:min(96vw,49em)}
+ #hub40[open]:has(#cup40Panel:not([hidden])){font-size:clamp(13px,3.4vh,16px);width:min(96vw,49em)}
  #hub40 #cup40Panel:has(#newCup40:not([hidden])){display:block}
  #hub40 #cup40Panel #newCup40{grid-template-columns:1fr 1.8fr;align-items:center;margin-top:.5em;max-width:34em}
  #publish40{grid-column:1/3}
@@ -1146,6 +1146,51 @@ header{z-index:4}
 #game .playerBar>button{border:2px solid #fff8!important;box-shadow:0 .16em #101844,inset 0 .12em #ffffff85!important;border-radius:1em!important}
 #hub40 .cupPoster40{animation:arrive37 .22s ease-out both}
 #hub40 #newCup40 button{cursor:pointer}
+
+/* Tela de torneio em tela cheia e inscrição por equipe/código */
+#hub40[open]:has(#cup40Panel:not([hidden])){width:min(96vw,1120px);max-width:96vw;height:min(94dvh,900px);max-height:94dvh;display:flex;flex-direction:column;overflow:hidden}
+#hub40[open]:has(#cup40Panel:not([hidden])) .extraTop{flex:0 0 auto;background:linear-gradient(90deg,#1685dc,#1255b5);border-bottom:2px solid #64caff}
+#hub40 #cup40Panel{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:clamp(.65em,2vw,1.2em)}
+#hub40 #cupContent40{display:grid;grid-template-columns:minmax(260px,.82fr) minmax(0,1.18fr);gap:.75em;align-items:start;text-align:left}
+#hub40 #cupContent40>.cupCards41{grid-column:1/-1}
+#hub40 #cupContent40>.action41:first-child{grid-column:1/-1;justify-content:flex-start}
+#hub40 #cupContent40>.cupPoster40{grid-column:1;align-self:start}
+#hub40 #cupContent40>.cupLobbyPanel50{grid-column:2;grid-row:2 / span 3}
+.cupLobbyPanel50{padding:1em;border:2px solid #75dfff;border-radius:1em;background:linear-gradient(145deg,#0b2c72,#1258a8);box-shadow:inset 0 0 1.2em #42c9ff24}
+.cupLobbyPanel50 h2{font-size:1.35em;margin:0 0 .45em;color:#fff}
+.cupLobbyPanel50 p{max-width:none!important;text-align:left;margin:.45em 0 .8em!important}
+.cupSigned50{margin:.65em 0;padding:.7em;border-radius:.65em;background:#075d47;color:#8effc5;font-size:1.05em;text-align:center}
+.cupTeamActions50,.cupCodeRow50{display:flex;gap:.5em;align-items:stretch;margin:.6em 0}
+.cupTeamActions50 button,.cupCodeRow50 button{flex:1}
+.cupCodeInput50{min-width:0;width:36%;border:2px solid #73dfff;border-radius:.65em;background:#f3fbff;color:#102d65;padding:.55em;font:700 .9em system-ui,sans-serif;text-transform:uppercase}
+.cupShareCode50{display:grid;gap:.3em;justify-items:center;margin:.7em 0;padding:.8em;border:2px dashed #ffe36d;border-radius:.75em;background:#071e56}
+.cupShareCode50 strong{font-size:2em;letter-spacing:.16em;color:#ffe36d}
+.cupMembers50{display:grid;gap:.25em;margin:.7em 0;padding:.65em;background:#0a225c;border-radius:.65em}
+.cupMembers50>div{padding:.35em;background:#16468d;border-radius:.4em}
+.cupMembers50 small{margin-top:.35em}
+@media(max-width:650px){
+ #hub40[open]:has(#cup40Panel:not([hidden])){width:96vw;height:94dvh}
+ #hub40 #cupContent40{grid-template-columns:1fr;gap:.55em}
+ #hub40 #cupContent40>.cupCards41,#hub40 #cupContent40>.action41:first-child,#hub40 #cupContent40>.cupPoster40,#hub40 #cupContent40>.cupLobbyPanel50{grid-column:1;grid-row:auto}
+ #hub40 #cupContent40>.cupPoster40{display:grid;grid-template-columns:minmax(0,1fr) 35%;align-items:center}
+ #hub40 #cupContent40>.cupPoster40 img{max-height:8em}
+ .cupLobbyPanel50{padding:.75em}
+ .cupTeamActions50,.cupCodeRow50{flex-wrap:wrap}
+ .cupCodeInput50{width:100%;flex:1 1 100%;min-height:2.5em}
+}
+
+
+.cupPhasePanel50{grid-column:2;grid-row:2 / span 4;padding:.8em;border:2px solid #6dcfff;border-radius:.9em;background:linear-gradient(145deg,#0b2d75,#124b98);box-shadow:inset 0 0 1em #4fcfff20}
+.cupPhasePanel50 h2{margin:0 0 .45em;font-size:1.12em}
+.cupCurrentPhase50{padding:.6em;border:2px solid #ffdc57;border-radius:.55em;background:#0a245d;color:#fff;font-size:1.08em;text-align:center}
+.cupPhasePanel50 p{max-width:none!important;text-align:center}
+.cupPhaseList50{display:grid;gap:.28em;margin-top:.55em}
+.cupPhaseItem50{display:flex;justify-content:space-between;gap:.5em;align-items:center;padding:.4em .55em;border-radius:.45em;background:#123c7d;color:#d8edff;font-size:.85em}
+.cupPhaseItem50 small{margin:0!important;font-size:.72em;color:#c4e7ff!important}
+.cupPhaseItem50.current50{background:#164f9d;border:1px solid #ffe36d;color:#fff}
+.cupPhaseItem50.complete50{opacity:.72;color:#83ffc3}
+@media(max-width:650px){.cupPhasePanel50{grid-column:1;grid-row:auto}.cupPhasePanel50 h2{font-size:1em}}
+
 </style>
 </head>
 <body>
@@ -8696,7 +8741,7 @@ function drawCup40(){
  const createBtn=$('showCreateCup40');createBtn.hidden=!online40()||!staff40()||!!c&&c.stage!=='done';form.hidden=!tour40.creating;
  if(!online40()){add(box,'p','info41','Entre na sua conta no site para disputar e acompanhar os torneios.');return}
  const recent=[];if(c)recent.push({active:true,...c});for(const h of (tour40.history||[]).filter(h=>h.id!==c?.id).slice(0,2))recent.push({history:true,...h});
- if(recent.length){const cards=add(box,'div','cupCards41');for(const item of recent){const card=add(cards,'div','cupCard41'),status=add(card,'div','cupStatus41',item.history?'FINALIZADO':item.stage==='lobby'?'COMEÇA EM '+countdown40(item.startAt):item.stage==='done'?'FINALIZADO':'AO VIVO · '+phase40[item.stage]);const body=add(card,'div','cupCardBody41');add(body,'h3','',item.title||'Torneio');const img=add(body,'img','','');img.src='/boxer.png';img.alt='Torneio Block Tumble';add(body,'div','cupPrize41','💎 '+(item.rewardLabel||num40(item.prize||0)+' gemas'));if(item.history)add(body,'small','', 'Campeão: '+(item.champion||'A definir'));else{add(body,'small','',item.size+'v'+item.size+' · '+(item.stage==='groups'?'Fase 1 · Rodada '+item.num:phase40[item.stage]));button(card,'ABRIR',()=>{cupOpen41=true;drawCup40()},'gold41')}}}
+ if(recent.length&&!cupOpen41){const cards=add(box,'div','cupCards41');for(const item of recent){const card=add(cards,'div','cupCard41'),status=add(card,'div','cupStatus41',item.history?'FINALIZADO':item.stage==='lobby'?'COMEÇA EM '+countdown40(item.startAt):item.stage==='done'?'FINALIZADO':'AO VIVO · '+phase40[item.stage]);const body=add(card,'div','cupCardBody41');add(body,'h3','',item.title||'Torneio');const img=add(body,'img','','');img.src='/boxer.png';img.alt='Torneio Block Tumble';add(body,'div','cupPrize41','💎 '+(item.rewardLabel||num40(item.prize||0)+' gemas'));if(item.history)add(body,'small','', 'Campeão: '+(item.champion||'A definir'));else{add(body,'small','',item.size+'v'+item.size+' · '+(item.stage==='groups'?'Fase 1 · Rodada '+item.num:phase40[item.stage]));button(card,'ABRIR',()=>{cupOpen41=true;drawCup40()},'gold41')}}}
  if(c&&!cupOpen41){if(staff40())add(box,'p','info41','Use CRIAR TORNEIO para publicar outro campeonato.');return}
  if(!c){
   if(tour40.history?.length){
@@ -8713,7 +8758,7 @@ function drawCup40(){
  }
  if(c.id!==cupId41){tab41='rank';side41=0;round41=-1;cupId41=c.id}
  const back=add(box,'div','action41');button(back,'← VOLTAR AOS TORNEIOS',()=>{cupOpen41=false;drawCup40()});
- const lobby=c.stage==='lobby',done=c.stage==='done',teams=c.size>1,joined=c.mine>=0;
+ const lobby=c.stage==='lobby',done=c.stage==='done',teams=c.size>1,joined=!!c.enrolled,hasTeam=c.mine>=0;
  const label=n=>c.names[n]||'A definir';
  const bar=add(box,'div','cupPoster40'),meta=add(bar,'div','');
  add(meta,'div','posterMeta40',(lobby?'COMEÇA EM '+countdown40(c.startAt):done?'FINALIZADO':'AO VIVO · '+phase40[c.stage])+'  ·  '+c.size+'v'+c.size);
@@ -8722,17 +8767,58 @@ function drawCup40(){
  const boxer=add(bar,'img','','');boxer.src='/boxer.png';boxer.alt='Lutador de boxe do torneio';
  if(c.openAt)add(meta,'div','posterMeta40','Inscrições: '+new Date(c.openAt).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})+' – '+new Date(c.closeAt).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}));if(c.startAt)add(meta,'div','posterMeta40','Início programado: '+new Date(c.startAt).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}));
  const previous=(tour40.history||[]).filter(h=>h.id!==c.id).slice(0,2);
- if(previous.length){add(box,'h3','','Torneios anteriores');for(const h of previous){const old=add(box,'div','cupPoster40'),m=add(old,'div','');add(m,'div','posterMeta40','TORNEIO ENCERRADO');add(m,'h3','',h.title||'Torneio');add(m,'div','posterPrize40',h.rewardLabel||num40(h.prize||0)+' gemas');add(m,'div','posterMeta40','Vencedor: '+(h.champion||'A definir'));const im=add(old,'img','','');im.src='/boxer.png';im.alt='Lutador do torneio'}}
+ if(!cupOpen41&&previous.length){add(box,'h3','','Torneios anteriores');for(const h of previous){const old=add(box,'div','cupPoster40'),m=add(old,'div','');add(m,'div','posterMeta40','TORNEIO ENCERRADO');add(m,'h3','',h.title||'Torneio');add(m,'div','posterPrize40',h.rewardLabel||num40(h.prize||0)+' gemas');add(m,'div','posterMeta40','Vencedor: '+(h.champion||'A definir'));const im=add(old,'img','','');im.src='/boxer.png';im.alt='Lutador do torneio'}}
  const line=add(box,'div','action41');
  if(lobby){
-  if(!joined)button(line,'ENTRAR',()=>cupRequest40('cupJoin',{group:c.group}),'gold41');
-  else{add(line,'b','','Grupo '+'ABCDEFGH'[Math.floor(c.mine/c.cap)]+' · '+label(c.mine));button(line,'Sair',()=>cupRequest40('cupLeave'))}
-  if(staff40()){
-   if(!c.startAt)button(line,'Iniciar torneio',()=>cupRequest40('cupStart'),'mint41');
-   else add(line,'small','','Início automático programado');
-   button(line,'Cancelar torneio',()=>cupRequest40('cupCancel'),'danger41')
+  const lobbyPanel=add(box,'div','cupLobbyPanel50');
+  add(lobbyPanel,'h2','','INSCRIÇÕES');
+  add(lobbyPanel,'p','', 'Entre no torneio e forme sua equipe. Os grupos serão sorteados automaticamente quando a competição começar.');
+  if(!joined){
+   button(lobbyPanel,'INSCREVER-SE',()=>cupRequest40('cupJoin'),'gold41');
+  }else{
+   add(lobbyPanel,'div','cupSigned50','✓ VOCÊ ESTÁ INSCRITO');
+   if(c.size===1){
+    add(lobbyPanel,'p','','Sua vaga individual está confirmada. Aguarde o início do torneio.');
+   }else if(!hasTeam){
+    add(lobbyPanel,'p','','Agora crie sua equipe e compartilhe o código com seu parceiro, ou entre usando o código que ele enviou.');
+    const teamActions=add(lobbyPanel,'div','cupTeamActions50');
+    button(teamActions,'CRIAR EQUIPE',()=>cupRequest40('cupTeamCreate'),'gold41');
+    const codeRow=add(lobbyPanel,'div','cupCodeRow50');
+    const codeInput=add(codeRow,'input','cupCodeInput50');codeInput.placeholder='Digite o código';codeInput.maxLength=6;codeInput.autocomplete='off';codeInput.setAttribute('aria-label','Código da equipe');
+    button(codeRow,'ENTRAR POR CÓDIGO',()=>{const code=codeInput.value.trim();if(code)cupRequest40('cupTeamJoin',{code});else notice40('Digite o código da equipe.');},'mint41');
+   }else{
+    add(lobbyPanel,'p','','Equipe criada! Compartilhe o código com seu parceiro para completar a equipe.');
+    if(c.teamCode){
+     const codeBox=add(lobbyPanel,'div','cupShareCode50');
+     add(codeBox,'small','','CÓDIGO DA EQUIPE');
+     add(codeBox,'strong','',c.teamCode);
+     button(codeBox,'COPIAR CÓDIGO',()=>{if(navigator.clipboard?.writeText)navigator.clipboard.writeText(c.teamCode).then(()=>notice40('Código copiado!')).catch(()=>notice40('Código: '+c.teamCode));else notice40('Código: '+c.teamCode);});
+    }
+    const members=add(lobbyPanel,'div','cupMembers50');
+    add(members,'b','','JOGADORES DA EQUIPE');
+    for(const name of (c.teamMembers||[]))add(members,'div','',name);
+    add(members,'small','',c.teamFull?'Equipe completa!':'Aguardando seu parceiro entrar.');
+   }
+   button(lobbyPanel,'CANCELAR INSCRIÇÃO',()=>cupRequest40('cupLeave'),'danger41');
   }
+  if(staff40()){
+   if(!c.startAt)button(lobbyPanel,'INICIAR TORNEIO',()=>cupRequest40('cupStart'),'mint41');
+   button(lobbyPanel,'CANCELAR TORNEIO',()=>cupRequest40('cupCancel'),'danger41')
+  }
+  return;
  }else{
+  const phasePanel=add(box,'div','cupPhasePanel50');
+  const phaseKeys=['groups','r1','r2','oitavas','quartas','semi','sideFinal','final'];
+  const phaseNames=['FASE 1 · GRUPOS','FASE 2 · RODADA 1','FASE 3 · RODADA 2','OITAVAS','QUARTAS','SEMIFINAL','FINAL DO LADO','GRANDE FINAL'];
+  const activeIndex=done?phaseKeys.length:Math.max(0,phaseKeys.indexOf(c.stage));
+  add(phasePanel,'h2','','ANDAMENTO DO TORNEIO');
+  add(phasePanel,'div','cupCurrentPhase50',done?'TORNEIO FINALIZADO':phaseNames[activeIndex]||'TORNEIO AO VIVO');
+  if(!done&&c.phaseEndsAt)add(phasePanel,'p','', 'Tempo restante da fase: '+countdown40(c.phaseEndsAt));
+  const phaseList=add(phasePanel,'div','cupPhaseList50');
+  phaseKeys.forEach((key,i)=>{
+   const item=add(phaseList,'div','cupPhaseItem50'+(i===activeIndex?' current50':i<activeIndex?' complete50':''),phaseNames[i]);
+   add(item,'small','',i<activeIndex?'CONCLUÍDA':i===activeIndex?(done?'CONCLUÍDA':'EM ANDAMENTO'):'AGUARDANDO');
+  });
   if(done)add(line,'b','prize41',c.won?'Campeão! '+(c.rewardLabel||'+'+num40(c.awarded)+' gemas'):'Campeão · '+label(c.champ));
   if(joined)add(line,'b','',c.rank+'º no grupo '+'ABCDEFGH'[Math.floor(c.mine/c.cap)]+(c.qual?' · Top 16':'')+(!c.enrolled&&!done?' · Eliminado':''));
   if(c.enrolled&&!tour40.match)button(line,'Desistir',()=>cupRequest40('cupLeave'),'danger41');

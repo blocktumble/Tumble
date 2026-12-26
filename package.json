@@ -1,11 +1,11 @@
 {
   "name": "block-tumble",
-  "version": "49.4.0",
+  "version": "49.5.0",
   "private": true,
   "type": "module",
   "scripts": {
     "test": "node tests/tournament.test.mjs",
-    "build": "npm test && node -e \"const fs=require('node:fs');fs.mkdirSync('public',{recursive:true});fs.mkdirSync('netlify/functions',{recursive:true});fs.copyFileSync('index.html','public/index.html');fs.copyFileSync('boxer.png','public/boxer.png');fs.copyFileSync('game.mjs','netlify/functions/game.mjs');console.log('Block Tumble 49.4.0 build OK')\" && node --check netlify/functions/game.mjs && node --check netlify/functions/tournament-cron.mjs"
+    "build": "npm test && node -e \"const fs=require('node:fs');fs.mkdirSync('public',{recursive:true});fs.mkdirSync('netlify/functions',{recursive:true});fs.copyFileSync('index.html','public/index.html');fs.copyFileSync('boxer.png','public/boxer.png');fs.copyFileSync('game.mjs','netlify/functions/game.mjs');console.log('Block Tumble 49.5.0 build OK')\" && node --check netlify/functions/game.mjs && node --check netlify/functions/tournament-cron.mjs"
   },
   "dependencies": {}
 }
