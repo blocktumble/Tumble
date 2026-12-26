@@ -403,4 +403,398 @@ async function tournament(db,u,body,now,store){
    c.draw=Array.from({length:c.groups},(_,g)=>{
     const a=Array.from({length:c.cap},(_,i)=>g*c.cap+i);
     const humans=a.filter(n=>c.teams[n].ids.some(human));
-    const others=shuffle41(a.filter(n=>!humans.in
+    const others=shuffle41(a.filter(n=>!humans.includes(n)));
+    const ds=humans.concat(others);
+    return ds.filter((_,i)=>!(i%2)).concat(ds.filter((_,i)=>i%2).reverse())
+   });
+   stage41(c,'groups',1,c.teams.map(t=>t.n),now)
+  }else if(act==='cupSync'||act==='cupForfeit'){
+   const m=pickMatch(c,actor);
+   if(m&&m.key===body.key){
+    key=m.key;played=m;
+    if(act==='cupForfeit'){c.withdrawn[actor]=true;eliminate(db,m,actor,now,false)}
+    else{
+     frames=await exchange(store,key,db,m.ids,actor,body,now,m.driver);
+     ingest41(db,c,m,actor,frames,now)
+    }
+    advance(db,c,now)
+   }
+  }else if(act==='cupLeave'&&!lobby&&c.ids.includes(actor)){c.withdrawn[actor]=true;advance(db,c,now)}
+  else fail(409,'A fase mudou. Confira a chave.')
+ }
+ if(act==='cupStatus'){
+  const active=pickMatch(c,actor);
+  if(active&&active.starts<=now){
+   key=active.key;frames=await exchange(store,key,db,active.ids,actor,{},now,active.driver)
+  }
+ }
+ const result=cupView(c,actor,body,frames,key);
+ if(played&&played.win!=null)result.knocked=played.ids.filter(id=>played.seats[id].out);
+ if(played&&played.win!=null)result.victory=played.win===c.slot[actor];
+ return result
+}
+
+async function run(db,body,who,cookies,store){
+ const {action}=body,now=Date.now(),ip=ident(db,'ip',who.ip),dev=ident(db,'device',who.dev);
+ let u=sessionUser(db,who);
+ function seen(x){
+  if(ip)x.ips=[...new Set([ip,...(x.ips||[])])].slice(0,10);
+  x.devs=[...new Set([dev,...(x.devs||[])])].slice(0,10);x.seen=now
+ }
+ function closeSession(){
+  if(who.token){delete db.sessions[who.token];delete db.expiry[who.token]}
+ }
+ function start(x){
+  closeSession();
+  for(const [token,expires] of Object.entries(db.expiry))if(expires<=now){delete db.sessions[token];delete db.expiry[token]}
+  const raw=hex(32),token=sha(raw);db.sessions[token]=String(x.id);db.expiry[token]=now+30*day;
+  cookies.push(['sid',raw,30*86400]);seen(x);u=x
+ }
+ function reply(list=false){
+  const role=roleOf(db,u);
+  const value={me:view(u),role,moderation:2,build:48,wallet:inventory(u),enrolled:registered(db.cup,String(u.id))};
+  if(list&&role){
+   value.vega=db.helper||'';
+   value.list=members(db).map(x=>{
+    const block=db.blocks[x.id],banned=live(block,now);
+    return {...view(x),gems:fixedRole(u.id)?gemCount(x):undefined,online:!banned&&now-x.seen<60000,banned,until:banned?block.until:0,
+      reason:banned?block.reason:'',byDevice:banned&&!!block.devs.length,byIP:banned&&!!block.ips.length}
+   }).sort((a,b)=>Number(b.online)-Number(a.online)||a.name.localeCompare(b.name,'pt-BR'))
+  }
+  return value
+ }
+ if(action==='signout'||action==='logout'){
+  closeSession();cookies.push(['sid','',0]);return {signedOut:true}
+ }
+ if(action==='register'||action==='signin'){
+  const bucket=ip||dev;
+  for(const [k,t] of Object.entries(db.tries))if(now-t.at>900000)delete db.tries[k];
+  const tries=db.tries[bucket];
+  if(tries?.n>=10)fail(429,'Muitas tentativas. Aguarde 15 minutos.');
+  const name=username(body.name),pass=typeof body.pass==='string'?body.pass:'';
+  if(pass.length<6||pass.length>64)fail(400,'Use de 6 a 64 caracteres na senha.');
+  const found=members(db).find(x=>normalize(x.name).toLowerCase()===name.toLowerCase());
+  if(action==='register'){
+   if(denied(db,null,ip,dev,now))deny();
+   if(found)fail(409,'Esse nome já existe. Escolha outro ou entre na sua conta.');
+   let id;
+   do{id=String(randomInt(100000,1000000))}while(fixedRole(id)||db.users[id]||db.blocks[id]||id===db.helper);
+   const salt=hex(16),hash=(await hashPass(pass,salt,32,{N:32768,r:8,p:3,maxmem:67108864})).toString('hex');
+   db.users[id]={id,name,salt,hash,version:2,tag:'',skin:0,best:0,ips:[],devs:[],seen:0};start(db.users[id])
+  }else{
+   const options=found&&found.version!==2?{}:{N:32768,r:8,p:3,maxmem:67108864};
+   const key=await hashPass(pass,found?.salt||hex(16),32,options);
+   const expected=Buffer.from(found?.hash||'','hex');
+   if(!found||key.length!==expected.length||!timingSafeEqual(key,expected)){
+    db.tries[bucket]={n:(tries?.n||0)+1,at:now};
+    return {error:'Nome ou senha incorretos.',status:401}
+   }
+   // O dono só é reconhecido depois de validar a senha da conta.
+   if(denied(db,found,ip,dev,now))deny();
+   start(found)
+  }
+  delete db.tries[bucket];return reply()
+ }
+ if(!u)fail(401,'Entre na sua conta.');
+ if(denied(db,u,ip,dev,now))deny();
+ if(String(u.id)!==String(db.sessions[who.token]))fail(401,'Entre novamente.');
+ seen(u);
+ const actor=String(u.id),role=roleOf(db,u);
+ if(action==='current'){advance(db,db.cup,now);return reply()}
+ const participating=()=>registered(db.cup,actor);
+ if(action==='soloStart'){
+  advance(db,db.cup,now);
+  if(participating()||await inGroup(u,store,now))fail(409,'Saia do torneio ou da sala antes de jogar solo.');
+  u.solo={key:hex(16),at:now,hits:{},dead:[]};return {...reply(),run:u.solo.key}
+ }
+ if(action==='strike'||action==='ko'){
+  const earned=scoreSolo(u,body,now);return {...reply(),earned}
+ }
+ if(action==='glove'){
+  const k=body.glove;
+  if(typeof k!=='string'||!Object.hasOwn(prices,k))fail(400,'Luva inválida.');
+  const w=inventory(u),owned=w.owned.includes(k);
+  if(!owned&&body.buy!==true)fail(409,'Confirme a compra.');
+  if(!owned&&w.gems<prices[k])fail(409,'Gemas insuficientes.');
+  if(!owned)u.gloves=[...w.owned,k];
+  if(!owned||w.glove!==k)credit(u,owned?0:-prices[k]);
+  u.glove=k;return reply()
+ }
+ if(action==='donate'){
+  if(!fixedRole(actor))fail(403,'Sem permissão para doar gemas.');
+  const id=String(body.id??''),to=/^\d{6}$/.test(id)?db.users[id]:null;
+  if(!to||!validAmount(body.amount)||!/^[a-f0-9]{32}$/.test(body.op||''))fail(400,'Confira a conta e a quantidade.');
+  u.gifts??=[];
+  if(!u.gifts.some(g=>g.op===body.op)){
+   credit(to,body.amount);u.gifts.push({op:body.op,at:now,id,amount:body.amount});u.gifts=u.gifts.slice(-128)
+  }
+  return reply(true)
+ }
+ if(action.startsWith('cup')){
+  const result=await tournament(db,u,body,now,store);
+  return {...reply(),...result}
+ }
+ if(action==='dailySpin'){
+ const date=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).format(now);
+ if(u.spinDate47===date)fail(409,'Você já girou hoje. Volte amanhã.');
+ const roll=randomInt(1000),reward=roll<400?25:roll<680?50:roll<850?100:roll<950?200:roll<995?500:1000;
+ credit(u,reward);u.spinDate47=date;return {...reply(),reward};
+ }
+ // O cliente passa o código do produto. Só a transação no banco decide o preço, a posse e o saldo.
+ if(action==='purchase'){
+  const w=inventory(u),item=body.item,sku=body.sku;
+  let ids=[],price=0,isGlove=false;
+  if(item==='bundle'&&sku==='football-beta'){ids=football48;price=footPrice48}
+  else if(item==='skin'&&Number.isInteger(sku)&&sku>=1&&sku<skinPrices.length){ids=[sku];price=skinPrices[sku]}
+  else if(item==='glove'&&typeof sku==='string'&&Object.hasOwn(itemPrices48,sku)){
+   isGlove=true;price=itemPrices48[sku]
+  }else fail(400,'Item inválido.');
+  const owned=isGlove?w.owned.includes(sku):ids.every(i=>w.skins.includes(i));
+  if(owned)return {...reply(),debited:0};
+  if(w.gems<price)fail(409,'Gemas insuficientes.');
+  credit(u,-price);
+  if(isGlove)u.gloves=[...new Set(w.owned.concat(sku))];
+  else u.skins=[...new Set(w.skins.concat(ids))];
+  return {...reply(),debited:price}
+ }
+ if(action==='tone'){
+  const t=body.tone;
+  if(!Number.isInteger(t)||t<0||t>8)fail(400,'Tom de pele inválido.');
+  u.tone=t;return reply()
+ }
+ if(action==='skin'){
+  const k=body.skin,w=inventory(u);
+  if(!Number.isInteger(k)||k<0||k>11)fail(400,'Skin inválida.');
+  const own=w.skins.includes(k);
+  if(!own&&(body.buy!==true||k>=skinPrices.length))fail(409,'Adquira este item na loja.');
+  if(!own&&gemCount(u)<skinPrices[k])fail(409,'Gemas insuficientes.');
+  u.skins=own?w.skins:w.skins.concat(k);
+  if(!own||u.skin!==k)credit(u,own?0:-skinPrices[k]);
+  u.skin=k;return reply()
+ }
+ if(action==='best'){u.best=Math.max(u.best||0,Math.min(1e6,Math.trunc(body.best)||0));return reply()}
+ if(action==='rename'){
+  const n=username(body.name);
+  if(members(db).some(x=>x!==u&&normalize(x.name).toLowerCase()===n.toLowerCase()))fail(409,'Esse nome já existe.');
+  u.name=n;return reply()
+ }
+ if(!role)fail(403,'Sem permissão.');
+ if(action==='list')return reply(true);
+ if(action==='grant'&&body.id===''){
+  if(role!=='owner')fail(403,'Somente o OWNER pode alterar o acesso.');
+  db.helper='';return reply(true)
+ }
+ const id=String(body.id??''),x=/^\d{6}$/.test(id)?db.users[id]:null;
+ if(!x||String(x.id)!==id)fail(404,'Conta não encontrada.');
+ if(action==='ban'||action==='unban'){
+  if(!allowed(actor,role,id))fail(403,'Esta conta é protegida.');
+  if(action==='unban'){
+   delete db.blocks[id]
+  }else{
+   if(live(db.blocks[id],now))fail(409,'A conta já está suspensa.');
+   const hours=body.hours??24;
+   if(![1,24,168,0].includes(hours))fail(400,'Duração inválida.');
+   const reason=String(body.reason||'').replace(/[\p{Cc}\p{Cf}<>]/gu,'').trim().slice(0,90);
+   const protectedAccounts=members(db).filter(y=>String(y.id)!==id&&(fixedRole(y.id)||String(y.id)===actor));
+   const exclusive=key=>(x[key]||[]).slice(0,1).filter(v=>v&&!protectedAccounts.some(y=>y[key]?.includes(v)));
+   db.blocks[id]={by:actor,when:now,until:hours?now+hours*3600000:0,reason,
+    ips:body.ip===false?[]:exclusive('ips'),devs:body.device===false?[]:exclusive('devs')};
+   if(db.helper===id)db.helper='';
+   x.seen=0;revoke(db,id)
+  }
+ }else if(action==='tag'){
+  if(fixedRole(id))fail(403,'As tags OWNER e CO-OWNER são fixas.');
+  if(body.tag==='rgb'&&role!=='owner')fail(403,'Somente o OWNER pode conceder esta tag.');
+  if(!['','red','goat','pro','rgb'].includes(body.tag))fail(400,'Tag inválida.');
+  x.tagOverride=body.tag;x.tag=body.tag
+ }else if(action==='addW'){
+  if(role!=='owner')fail(403,'Somente o OWNER pode adicionar W.');
+  if(!Number.isSafeInteger(x.wins||0)||(x.wins||0)>=Number.MAX_SAFE_INTEGER)fail(400,'Limite atingido.');
+  x.wins=(x.wins||0)+1
+ }else if(action==='grant'){
+  if(role!=='owner'||fixedRole(id)||live(db.blocks[id],now)||x.name.trim().toLowerCase()!=='vega')fail(403,'Sem permissão para conceder este acesso.');
+  db.helper=id
+ }else fail(400,'Ação inválida.');
+ return reply(true)
+}
+
+// Cada sala tem seu próprio registro. Os quadros da partida não alteram o cadastro.
+const codeChars='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const num=(n,l,h)=>Math.max(l,Math.min(h,Number.isFinite(n)?n:0));
+// Evidência de contato no instante do impacto, independente de quando a mensagem chegar.
+// Protocolo 48. Milésimos de unidade, campos em ordem fixa e cauda opcional.
+// Os dados passam pela mesma validação do servidor após a decodificação.
+const fields48=['x','y','z','vx','vy','vz','yaw','rag','punch','dive','ground','land','phase','roll','tilt','belly','kick','rising','groove','aim'];
+function compress48(f){
+ if(!f||Array.isArray(f))return f;
+ const flags=+!!f.up|+!!f.dance<<1|+!!f.out<<2|+!!f.laser<<3|+!!f.bomb<<4;
+ return [flags,f.tick48||0,f.swing||0,f.hit||'',f.waves||0,...fields48.map(k=>Math.round((Number(f[k])||0)*1000)),f.breaks||[],f.pose||0,f.contact48||0]
+}
+function expand48(a){
+ if(!Array.isArray(a))return a;
+ if(a.length!==28||!a.slice(5,25).every(Number.isFinite))throw Error('Pacote de movimento inválido.');
+ const flags=a[0],f={up:!!(flags&1),dance:!!(flags&2),out:!!(flags&4),laser:!!(flags&8),bomb:!!(flags&16),tick48:a[1],swing:a[2],hit:a[3],waves:a[4],breaks:a[25],pose:a[26]||undefined,contact48:a[27]||undefined};
+ fields48.forEach((k,i)=>f[k]=a[i+5]/1000);return f
+}
+
+function centerHit48(a){
+ if(!Array.isArray(a)||a.length!==10||!a.every(Number.isFinite))return false;
+ const [x,y,z,tx,ty,tz,dir,speed,dive,age]=a;
+ const dx=tx-x,dz=tz-z,r=Math.hypot(dx,dz),fx=Math.sin(dir),fz=Math.cos(dir);
+ return age>=0&&age<=.46&&speed>=6.25&&speed<=15&&dive>=.075&&dive<=.55&&
+  Math.abs(ty-y)<=.71&&r<=1.145&&r>.04&&dx*fx+dz*fz>=r*.94&&Math.abs(dx*fz-dz*fx)<=.315
+}
+
+function pack(f,admin){
+ if(!f||typeof f!=='object')fail(400,'Movimento inválido.');
+ const r={};
+ for(const [key,n] of Object.entries({x:18,y:24,z:26,vx:30,vy:35,vz:30,yaw:9999,rag:1.55,punch:.4,dive:.57,ground:10,land:.2,phase:99,roll:9,tilt:9,belly:.7,kick:.34,rising:.36,groove:33,aim:9999})){
+  r[key]=Math.round(num(f[key],-n,n)*1000)/1000
+ }
+ r.tick48=Math.max(0,Math.min(21600000,f.tick48|0));
+ const a=f.contact48;
+ r.bomb=f.bomb===true&&centerHit48(a)&&Math.hypot(r.x-a[0],r.z-a[2])<4.6&&Math.abs(r.y-a[1])<3.2&&Math.abs(r.aim-a[6])<.06;
+ if(r.bomb)r.contact48=a.slice();
+ r.dance=!!f.dance;r.up=!!f.up;r.out=!!f.out;r.laser=!!f.laser;
+ if(r.laser&&r.out&&Array.isArray(f.pose)&&f.pose.length===78){
+  r.pose=f.pose.map((v,i)=>Math.round(num(v,i<3?-16000:i<6?6000:-10000,i<6?16000:10000)))
+ }
+ r.breaks=Array.isArray(f.breaks)?f.breaks.filter(t=>Number.isSafeInteger(t)&&t>=0&&t<1e8).slice(-42):[];
+ r.hit=typeof f.hit==='string'&&/^\d{6}$/.test(f.hit)?f.hit:'';
+ r.swing=Math.floor(num(f.swing,0,1000000));
+ r.waves=Math.min(1000,Math.max(0,f.waves|0));return r
+}
+async function roomAction(store,db,body,who,pendingRoom){
+ const u=sessionUser(db,who);
+ if(!u)fail(401,'Entre novamente.');
+ if(denied(db,u,ident(db,'ip',who.ip),ident(db,'device',who.dev),Date.now()))deny();
+ const id=String(u.id),{action}=body;
+ for(let attempt=0;attempt<9;attempt++){
+  const now=Date.now(),isNew=action==='create';
+  const code=isNew?Array.from({length:6},()=>codeChars[randomInt(codeChars.length)]).join(''):String(body.code||'').trim().toUpperCase();
+  if(!/^[A-Z2-9]{6}$/.test(code))fail(400,'Digite o código da sala.');
+  const key='rooms/'+code;
+  const prior=isNew?null:attempt===0&&pendingRoom?await pendingRoom:await read48(store,key);
+  if(!isNew&&!prior?.data)fail(410,'Sala encerrada.');
+  const r=prior?.data||{code,host:id,round:0,starts:0,seed:0,players:[]};
+  let dirty=action!=='sync',snap={};
+  if(r.starts){
+   const ok=action==='sync'&&body.round===r.round;
+   snap=await exchange(store,code+'-'+r.round,db,r.players.map(p=>p.id),id,ok?body:{},now,'')
+  }
+  for(const p of r.players){
+   const s=snap[p.id];
+   if(s)p.seen=Math.max(p.seen,s.seen);
+   if(!p.done&&s?.frame.out){p.done=true;p.frame=s.frame;dirty=true}
+  }
+  const n=r.players.length;
+  r.players=r.players.filter(p=>p.seen>=now-19000&&db.users[p.id]&&!live(db.blocks[p.id],now));
+  if(n!==r.players.length)dirty=true;
+  let p=r.players.find(p=>p.id===id);
+  if(action==='leave'){
+   if(!p)return {left:true};
+   r.players=r.players.filter(p=>p.id!==id)
+  }else{
+   if(action==='join'&&!r.players.length)fail(410,'Sala encerrada.');
+   if(!p){
+    if(!isNew&&action!=='join')fail(410,'Você saiu da sala.');
+    if(r.starts||r.players.length>=6)fail(409,'Sala cheia ou em jogo.');
+    p={id,seen:now,frame:null,done:false};r.players.push(p)
+   }
+   if(!r.starts||p.done){if(now-p.seen>4200)dirty=true}
+   p.seen=now
+  }
+  if(!r.players.some(p=>p.id===r.host))r.host=r.players[0]?.id||'';
+  if(action==='start'){
+   if(id!==r.host||r.starts||r.players.length<2||r.round!==body.round)fail(409,'Aguarde o líder e pelo menos dois jogadores.');
+   r.winner='';r.starts=now+3500;r.seed=randomInt(4294967296);r.round++;r.total=r.players.length;
+   for(const s of r.players)Object.assign(s,{frame:null,done:false,seen:now})
+  }
+  if(r.starts&&r.players.filter(p=>!p.done).length<2){
+   const last=r.players.find(p=>!p.done);r.winner=last?.id||'';r.starts=0;
+   for(const s of r.players){s.done=true;s.seen=now}
+   dirty=true
+  }
+  if(dirty){
+   const saved=await write48(store,key,r,prior?{onlyIfMatch:prior.etag}:{onlyIfNew:true});
+   if(!saved.modified){await new Promise(r=>setTimeout(r,randomInt(8,34)));continue}
+  }
+  if(action==='leave')return {left:true};
+  const {players,...room}=r;
+  return {room,players:players.map(s=>({...view(db.users[s.id]),seen:snap[s.id]?.seen||s.seen,seq:snap[s.id]?.seq||0,frame:s.frame||snap[s.id]?.frame||null,done:s.done}))}
+ }
+ fail(503,'Sala ocupada. Tente de novo.')
+}
+
+export default async (req,context)=>{
+ const cookies=[];
+ let compressed48=false;
+ const send=(data,status=200,write=true)=>{
+  if(compressed48&&status===200){
+   const players=data.players||data.match?.players;
+   if(players){data.codec=48;for(const p of players)if(p.frame)p.frame=compress48(p.frame)}
+  }
+  const h=new Headers({'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});
+  if(write)for(const [k,v,age] of cookies)h.append('Set-Cookie',k+'='+v+'; Path=/; Max-Age='+age+'; HttpOnly; Secure; SameSite=Strict');
+  return new Response(JSON.stringify({...data,now:Date.now()}),{status,headers:h})
+ };
+ try{
+  if(req.method!=='POST')fail(405,'Use POST.');
+  if(req.headers.get('x-tumble')!=='11'||req.headers.get('sec-fetch-site')==='cross-site')fail(403,'Origem inválida.');
+  const text=await req.text();if(text.length>64000)fail(413,'Pedido muito grande.');
+  let body;try{body=JSON.parse(text)}catch{fail(400,'Pedido inválido.')}
+  if(!body||typeof body.action!=='string')fail(400,'Ação inválida.');
+  compressed48=body.codec===48;
+  if(compressed48){
+   try{
+    body.frame=expand48(body.frame);
+    if(body.bots)body.bots=Object.fromEntries(Object.entries(body.bots).map(([id,x])=>[id,expand48(x)]))
+   }catch{fail(400,'Pacote de movimento inválido.')}
+  }
+  const jar=Object.fromEntries((req.headers.get('cookie')||'').split(/;\s*/).map(c=>c.split('=')));
+  const dev=/^[a-f0-9]{32}$/.test(jar.dev)?jar.dev:hex(16);
+  if(dev!==jar.dev)cookies.push(['dev',dev,63072000]);
+  const who={ip:isIP(context?.ip||'')?context.ip:'',dev,token:/^[a-f0-9]{64}$/.test(jar.sid)?sha(jar.sid):''};
+  const store=getStore({name:'tumble-v2',consistency:'strong'});
+  const base=cookies.length;
+  const pendingRoom=body.action==='sync'&&/^[A-Z2-9]{6}$/.test(body.code)&&who.token?read48(store,'rooms/'+body.code).catch(()=>null):null;
+  let groupReply;
+  for(let i=0;i<12;i++){
+   cookies.length=base;
+   const old=await (['sync','start','signal'].includes(body.action)?store.getWithMetadata('db',{type:'json'}):read48(store,'db'));
+   const db=old?.data||initial();prepare(db);
+   let out;
+   if(body.action==='signal')return send(await signal(store,db,body,who));
+   if(['create','join','start','sync','leave'].includes(body.action)){
+    const player=sessionUser(db,who);
+    if(!player)fail(401,'Entre na sua conta.');
+    if(body.action!=='leave'){
+     const id=String(player.id),c=db.cup;
+     if(registered(c,id))fail(409,'Saia do torneio para jogar em grupo.');
+     if(body.action==='sync'||body.action==='start'){
+      if(player.group!==body.code)fail(410,'Entre novamente na sala.');
+      return send(await roomAction(store,db,body,who,pendingRoom))
+     }
+    }
+    if(!groupReply)groupReply=await roomAction(store,db,body,who);
+    if(groupReply.left){if(player.group===body.code)delete player.group}
+    else{player.group=groupReply.room.code;delete player.solo}
+    out=groupReply
+   }else{
+    const check=['cupStatus','cupSync'].includes(body.action)&&old?.data?.indexSecret;
+    // Os pacotes de posição nunca são copiados para o cadastro.
+    const stamp=c=>c?.v===41?[c.id,c.stage,c.num,c.matches.filter(x=>x.key).map(m=>JSON.stringify([m.win,m.driver,m.seats])).join('+')].join('/'):'';
+    const prior=check&&stamp(db.cup);
+    out=await run(db,body,who,cookies,store);
+    if(check&&stamp(db.cup)===prior)return send(out)
+   }
+   const w=await write48(store,'db',db,old?{onlyIfMatch:old.etag}:{onlyIfNew:true});
+   if(w.modified)return send(out,out.status||200);
+   await new Promise(r=>setTimeout(r,randomInt(4,18)*(i+1)))
+  }
+  fail(503,'Servidor ocupado. Tente novamente.')
+ }catch(e){
+  if(e.expose)return send({error:e.message,code:e.code},e.status,false);
+  return send({error:'O servidor não conseguiu concluir o pedido. Tente novamente.'},500,false)
+ }
+};
