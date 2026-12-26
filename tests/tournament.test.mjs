@@ -21,6 +21,7 @@ assert.match(html, /openAt40/);
 assert.match(html, /closeAt40/);
 assert.match(html, /startAt40/);
 assert.match(html, /boxer\.png/);
+assert.match(html, /p\.punch<=0\|\|p\.dashUsed48/);
 assert.match(game, /tickScheduledTournament/);
 assert.match(game, /startCup41\(db,c,now\)/);
 assert.match(game, /botFill/);
